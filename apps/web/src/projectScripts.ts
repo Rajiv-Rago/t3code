@@ -125,3 +125,45 @@ export function primaryProjectScript(scripts: ReadonlyArray<ProjectScript>): Pro
   const regular = scripts.find((script) => !script.runOnWorktreeCreate && !script.runOnSettle);
   return regular ?? scripts.find((script) => !script.runOnSettle) ?? null;
 }
+
+export const colabReviewAction = {
+  id: "settled-learning",
+  name: "Review settled thread",
+  command:
+    'python3 -E "$HOME/.local/share/t3-learning/learn.py" --source "$HOME/.t3/userdata/statev2.sqlite" --cloud-review',
+  icon: "build",
+  runOnWorktreeCreate: false,
+  runOnSettle: true,
+} satisfies ProjectScript;
+
+export function colabReviewState(scripts: readonly ProjectScript[]) {
+  const review = scripts.find((script) => script.id === colabReviewAction.id);
+  const enabled = review?.command === colabReviewAction.command && review.runOnSettle === true;
+  const conflict =
+    !enabled &&
+    (scripts.some((script) => script.runOnSettle) ||
+      (review !== undefined && review.command !== colabReviewAction.command) ||
+      scripts.some(
+        (script) =>
+          script.id !== colabReviewAction.id && script.command === colabReviewAction.command,
+      ));
+  return { enabled, conflict };
+}
+
+export function setColabReview(scripts: readonly ProjectScript[], enabled: boolean) {
+  const current = scripts.find((script) => script.id === colabReviewAction.id);
+  if (current && current.command !== colabReviewAction.command) return scripts;
+  if (!enabled) return scripts.filter((script) => script.id !== colabReviewAction.id);
+  if (
+    scripts.some((script) => script.runOnSettle) ||
+    scripts.some(
+      (script) =>
+        script.id !== colabReviewAction.id && script.command === colabReviewAction.command,
+    )
+  ) {
+    return scripts;
+  }
+  return current
+    ? scripts.map((script) => (script === current ? { ...script, runOnSettle: true } : script))
+    : [...scripts, colabReviewAction];
+}

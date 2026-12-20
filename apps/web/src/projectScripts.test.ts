@@ -2,9 +2,12 @@ import { shortcutLabelForCommand } from "./keybindings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  colabReviewAction,
+  colabReviewState,
   commandForProjectScript,
   nextProjectScriptId,
   releaseClaimedRoles,
+  setColabReview,
 } from "./projectScripts";
 
 describe("projectScripts helpers", () => {
@@ -54,5 +57,26 @@ describe("projectScripts helpers", () => {
     expect(
       releaseClaimedRoles(holder, { ...input, runOnWorktreeCreate: false, runOnSettle: false }),
     ).toBe(holder);
+  });
+
+  it("toggles colab review while preserving other actions and flagging conflicts", () => {
+    const otherSettle = { ...colabReviewAction, id: "cleanup", command: "cleanup" };
+    expect(colabReviewState([otherSettle])).toEqual({ enabled: false, conflict: true });
+    expect(setColabReview([otherSettle], true)).toEqual([otherSettle]);
+
+    const duplicateCommand = {
+      ...colabReviewAction,
+      id: "custom-review",
+      runOnSettle: false,
+    };
+    expect(colabReviewState([duplicateCommand])).toEqual({ enabled: false, conflict: true });
+    expect(setColabReview([duplicateCommand], true)).toEqual([duplicateCommand]);
+
+    const regular = { ...otherSettle, runOnSettle: false };
+    const enabled = setColabReview([regular], true);
+    expect(enabled).toEqual([regular, colabReviewAction]);
+    expect(colabReviewState(enabled)).toEqual({ enabled: true, conflict: false });
+    expect(setColabReview(enabled, true)).toEqual(enabled);
+    expect(setColabReview(enabled, false)).toEqual([regular]);
   });
 });
