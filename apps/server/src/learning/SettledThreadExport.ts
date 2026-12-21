@@ -17,6 +17,9 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { forkParked } from "../serverActivation.ts";
 
+export const COMMAND = "python3";
+export const TIMEOUT = "2 minutes";
+
 export const isTopLevelSettled = (thread: OrchestrationV2AppThread): boolean =>
   thread.deletedAt === null &&
   thread.settledOverride === "settled" &&
@@ -48,9 +51,9 @@ export const make = Effect.fn("SettledThreadExport.make")(function* (scriptPath?
       }
 
       const { code, stderr, timedOut } = yield* runner.run({
-        command: "python3",
+        command: COMMAND,
         args: ["-E", exporter, "--thread", threadId, "--source", config.dbPath],
-        timeout: "2 minutes",
+        timeout: TIMEOUT,
         timeoutBehavior: "timedOutResult",
       });
       if (timedOut || code !== 0) {

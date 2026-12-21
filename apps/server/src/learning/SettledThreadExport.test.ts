@@ -1,7 +1,9 @@
+import * as NodeOS from "node:os";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { assert, it } from "@effect/vitest";
-import { EventId, ThreadId, type OrchestrationV2AppThread } from "@t3tools/contracts";
+import { assert, expect, it } from "@effect/vitest";
+import { ThreadId, type OrchestrationV2AppThread } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -25,6 +27,18 @@ const settledThread = (id: string, overrides: Partial<OrchestrationV2AppThread> 
 
 const root = settledThread("root");
 const lineage = root.lineage;
+const settledEvent = (thread: OrchestrationV2AppThread) => ({
+  ...threadCreatedEvent(`settled:${thread.id}`, thread),
+  type: "thread.settled" as const,
+});
+const layerTest = Layer.merge(
+  ServerConfig.layerTest("/work", { prefix: "settled-export-test-" }).pipe(
+    Layer.provideMerge(NodeServices.layer),
+  ),
+  ProjectionStore.layer.pipe(
+    Layer.provide(Layer.merge(NodeCrypto.layerDigest, Sqlite.layerMemory)),
+  ),
+);
 
 it.each([
   ["main checkout", root, true],
@@ -44,6 +58,37 @@ it.each([
   (_name, thread, expected) => {
     assert.equal(SettledThreadExport.isTopLevelSettled(thread), expected);
   },
+);
+
+it.effect("uses the home directory exporter by default", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* projections.apply(threadCreatedEvent("created:root", root));
+    const path = yield* Path.Path;
+    const checkedPaths: string[] = [];
+    const done = yield* Deferred.make<void>();
+    const service = yield* SettledThreadExport.make().pipe(
+      Effect.provide(
+        Layer.merge(
+          FileSystem.layerNoop({
+            exists: (file) =>
+              Effect.sync(() => {
+                checkedPaths.push(file);
+                return false;
+              }),
+          }),
+          Layer.succeed(ProcessRunner.ProcessRunner, { run: () => Effect.die("Unexpected spawn") }),
+        ),
+      ),
+    );
+    yield* service.start(
+      Stream.make(settledEvent(root)).pipe(Stream.ensuring(Deferred.succeed(done, undefined))),
+    );
+    yield* Deferred.await(done);
+    assert.deepStrictEqual(checkedPaths, [
+      path.join(NodeOS.homedir(), ".local", "share", "t3-learning", "exporter.py"),
+    ]);
+  }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("warns once for a missing exporter and continues after runner failures", () =>
@@ -70,6 +115,11 @@ it.effect("warns once for a missing exporter and continues after runner failures
     const calls: ProcessRunner.ProcessRunInput[] = [];
     const warnings: unknown[] = [];
     const done = yield* Deferred.make<void>();
+    const spawnError = new ProcessRunner.ProcessSpawnError({
+      command: SettledThreadExport.COMMAND,
+      argumentCount: 6,
+      cause: new Error("Exporter interpreter unavailable"),
+    });
     const result = {
       stdout: "",
       stderr: "",
@@ -89,11 +139,7 @@ it.effect("warns once for a missing exporter and continues after runner failures
           case 2:
             return { ...result, code: null, timedOut: true };
           case 3:
-            return yield* new ProcessRunner.ProcessSpawnError({
-              command: input.command,
-              argumentCount: input.args.length,
-              cause: new Error("python3 unavailable"),
-            });
+            return yield* spawnError;
           default:
             return result;
         }
@@ -104,16 +150,7 @@ it.effect("warns once for a missing exporter and continues after runner failures
 
     yield* service
       .start(
-        Stream.fromIterable([
-          created,
-          ...threads.map((thread) => ({
-            id: EventId.make(`event:${thread.id}`),
-            type: "thread.settled" as const,
-            threadId: thread.id,
-            occurredAt: now,
-            payload: thread,
-          })),
-        ]).pipe(
+        Stream.fromIterable([created, ...threads.map(settledEvent)]).pipe(
           Stream.tap((event) =>
             event.threadId === threads[2].id ? fs.writeFileString(scriptPath, "") : Effect.void,
           ),
@@ -135,14 +172,13 @@ it.effect("warns once for a missing exporter and continues after runner failures
     assert.deepStrictEqual(
       calls,
       threads.slice(2).map((thread) => ({
-        command: "python3",
+        command: SettledThreadExport.COMMAND,
         args: ["-E", scriptPath, "--thread", thread.id, "--source", config.dbPath],
-        timeout: "2 minutes",
+        timeout: SettledThreadExport.TIMEOUT,
         timeoutBehavior: "timedOutResult",
       })),
     );
-    assert.lengthOf(warnings, 4);
-    assert.includeDeepMembers(warnings, [
+    expect(warnings).toEqual([
       ["Settled thread exporter script is missing", { threadId: threads[0].id }],
       [
         "Settled thread export failed",
@@ -157,17 +193,15 @@ it.effect("warns once for a missing exporter and continues after runner failures
         "Settled thread export failed",
         { threadId: threads[3].id, code: null, stderr: "", timedOut: true },
       ],
+      [
+        "Could not run settled thread export",
+        {
+          threadId: threads[4].id,
+          cause: expect.objectContaining({
+            reasons: [expect.objectContaining({ error: spawnError })],
+          }),
+        },
+      ],
     ]);
-  }).pipe(
-    Effect.provide(
-      Layer.merge(
-        ServerConfig.layerTest("/work", { prefix: "settled-export-test-" }).pipe(
-          Layer.provideMerge(NodeServices.layer),
-        ),
-        ProjectionStore.layer.pipe(
-          Layer.provide(Layer.merge(NodeCrypto.layerDigest, Sqlite.layerMemory)),
-        ),
-      ),
-    ),
-  ),
+  }).pipe(Effect.provide(layerTest)),
 );
