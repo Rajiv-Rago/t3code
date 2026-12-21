@@ -23,8 +23,6 @@ import {
   type NewProjectScriptInput,
   type ProjectScriptEditorRequest,
 } from "../projectScriptEditor";
-import { colabReviewState, setColabReview } from "../../projectScripts";
-import { Switch } from "../ui/switch";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -131,7 +129,6 @@ export function ProjectActionsSettings() {
     serverScoped: true,
     settingKeys: ACTION_SETTING_KEYS,
   });
-  const colabReview = colabReviewState(scripts);
   const importMenu =
     importableScripts.length > 0 ? (
       <Menu>
@@ -197,29 +194,6 @@ export function ProjectActionsSettings() {
         )
       }
     >
-      {representativeMember && targets.length === 1 && (
-        <SettingsRow
-          serverScoped
-          settingKeys={ACTION_SETTING_KEYS}
-          title={gt`Colab review`}
-          description={
-            colabReview.conflict
-              ? gt`Resolve the conflicting project action first.`
-              : gt`Send redacted worktree chats to Google Colab in batches of ten. Requires the learning service on this server and uses compute units.`
-          }
-          onResetOverride={() => void persist((current) => setColabReview(current, false))}
-          control={
-            <Switch
-              aria-label={gt`Colab review`}
-              checked={colabReview.enabled}
-              disabled={saving || !canWriteSettings || colabReview.conflict}
-              onCheckedChange={(checked) =>
-                void persist((current) => setColabReview(current, checked))
-              }
-            />
-          }
-        />
-      )}
       {mixed ? (
         <SettingsRow
           title={gt`Different actions across checkouts`}
