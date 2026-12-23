@@ -39,6 +39,7 @@ function Card({
   automationRows = 0,
   serverOverflowRows = 0,
   issueListRows = 0,
+  pinnedUsageRows = 0,
 }: {
   threadRef: ScopedThreadRef;
   inline: boolean;
@@ -51,6 +52,7 @@ function Card({
   serverOverflowRows?: number;
   /** Rows of 100px that expanded linked issues add, which density ignores. */
   issueListRows?: number;
+  pinnedUsageRows?: number;
 }) {
   return (
     // The web root renders in StrictMode, which re-runs ref callbacks on every mount.
@@ -75,7 +77,7 @@ function Card({
         >
           {(density) => (
             <>
-              <p style={{ height: density === "full" ? rows * 100 : 50 }}>
+              <p data-density={density} style={{ height: density === "full" ? rows * 100 : 50 }}>
                 Details for {threadRef.threadId}
               </p>
               <button type="button" aria-roledescription="sortable" aria-pressed="false">
@@ -89,6 +91,9 @@ function Card({
                   data-thread-details-server-overflow
                   style={{ height: serverOverflowRows * 100 }}
                 />
+              ) : null}
+              {pinnedUsageRows > 0 ? (
+                <div data-thread-details-pinned-usage style={{ height: pinnedUsageRows * 100 }} />
               ) : null}
               {issueListRows > 0 ? (
                 <div data-thread-details-issue-list style={{ height: issueListRows * 100 }} />
@@ -112,4 +117,17 @@ it("reopens after a normal close", async () => {
   await expect.element(page.getByText("Details for thread-b")).not.toBeInTheDocument();
   await setOpen(true);
   await expect.element(page.getByText("Details for thread-b")).toBeVisible();
+});
+
+it("keeps workspace controls at full density as pinned usage grows and shrinks", async () => {
+  using fixture = setup();
+  await using screen = await render(
+    <Card threadRef={threadB} fixture={fixture} inline={false} pinnedUsageRows={10} />,
+  );
+  await act(() => useRightPanelStore.getState().setThreadPanelOpen(threadB, "popover", true));
+  const card = page.getByText("Details for thread-b");
+  await expect.element(card).toBeVisible();
+  await expect.element(card).toHaveAttribute("data-density", "full");
+  await screen.rerender(<Card threadRef={threadB} fixture={fixture} inline={false} />);
+  await expect.element(card).toHaveAttribute("data-density", "full");
 });

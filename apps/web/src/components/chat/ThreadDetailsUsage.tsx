@@ -16,7 +16,7 @@ import {
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { formatDuration, formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { groupBy } from "effect/Array";
 import * as Schema from "effect/Schema";
@@ -555,6 +555,13 @@ export function LimitRow({
       : null,
     sourceLabels.length > 0 ? gt`From ${{ sources: sourceLabels.join(", ") }}` : null,
   ].filter((detail) => detail !== null);
+  const countdownWindow = "members" in window ? next?.member.window : window;
+  const compactTiming = [
+    countdownWindow ? formatResetsIn(countdownWindow, now, m) : null,
+    pace ? m(PACE_LABEL[pace]) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const account = identity || accountLabel;
   const details = account ? [account, ...timing] : timing;
   const title = showUsed
@@ -581,7 +588,7 @@ export function LimitRow({
             ].join(". ")}
             className={cn(
               "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
-              expanded ? "w-full flex-wrap" : wide ? "basis-full" : "basis-[45%]",
+              expanded ? "w-full flex-wrap text-xs" : wide ? "basis-full" : "basis-[45%]",
             )}
           />
         }
@@ -626,8 +633,10 @@ export function LimitRow({
           {ahead ? <TrendingUpIcon className="size-3" aria-hidden /> : null}
           {expanded ? ariaValue : `${displayed}%`}
         </span>
-        {expanded && timing.length > 0 ? (
-          <span className="basis-full text-2xs text-muted-foreground">{timing.join(" · ")}</span>
+        {expanded && compactTiming ? (
+          <span className="min-w-0 basis-full truncate text-2xs text-muted-foreground">
+            {compactTiming}
+          </span>
         ) : null}
       </TooltipTrigger>
       <TooltipPopup anchor={anchor} side="left" sideOffset={16}>

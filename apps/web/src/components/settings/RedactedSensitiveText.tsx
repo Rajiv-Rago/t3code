@@ -25,6 +25,10 @@ export function redactedPlaceholder(value: string): string {
   }).join("");
 }
 
+export function redactEmailsInLabel(label: string): string {
+  return label.replace(/[^\s@]+@[^\s@]+/g, redactedPlaceholder);
+}
+
 export function RedactedSensitiveText(props: {
   readonly value: string | null | undefined;
   readonly ariaLabel: string;

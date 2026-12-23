@@ -186,7 +186,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
       anchor={props.anchor}
       handle={props.handle}
-      contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) =>
+      contentKey={`${pins.length}:${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) =>
         item.id === "usage" ? usageItem.visible : visible[item.id],
       )
         .map((item) => item.id)
@@ -360,7 +360,10 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               cwd={props.gitCwd}
             >
               {pins.length > 0 ? (
-                <div className="col-span-3 flex min-w-0 flex-col gap-1">
+                <div
+                  data-thread-details-pinned-usage
+                  className="col-span-3 flex min-w-0 flex-col gap-1"
+                >
                   {pins.map((pin) => (
                     <PinnedProviderUsageLimits
                       key={JSON.stringify([pin.environmentId, pin.instanceId])}

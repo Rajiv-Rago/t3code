@@ -21,6 +21,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { redactEmailsInLabel } from "../settings/RedactedSensitiveText";
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { Button } from "../ui/button";
 import {
@@ -131,8 +132,10 @@ function usePromptLabels(prompts: readonly UsageAccessPrompt[]) {
       prompt,
       key: promptKey(prompt),
       accentColor: snapshot?.accentColor,
-      label: resolveProviderInstanceDisplayName(
-        snapshot ?? { instanceId: prompt.instanceId, driver: prompt.driver },
+      label: redactEmailsInLabel(
+        resolveProviderInstanceDisplayName(
+          snapshot ?? { instanceId: prompt.instanceId, driver: prompt.driver },
+        ),
       ),
     };
   });
@@ -160,7 +163,7 @@ function UsageAccessRows({
           <section key={environmentId} className="flex flex-col gap-2">
             {environments.length > 1 ? (
               <h3 className="px-1 text-xs font-medium text-muted-foreground">
-                {group[0]?.prompt.environmentLabel}
+                {redactEmailsInLabel(group[0]?.prompt.environmentLabel ?? "")}
               </h3>
             ) : null}
             <SettingsGroup>

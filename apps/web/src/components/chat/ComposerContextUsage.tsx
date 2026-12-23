@@ -89,7 +89,7 @@ export function ComposerContextUsage({
           <PopoverTrigger
             render={
               <TooltipTrigger
-                disabled={!usage || open || setup !== null}
+                disabled={open || setup !== null}
                 render={
                   <button
                     ref={trigger}
@@ -144,11 +144,11 @@ export function ComposerContextUsage({
             )}
             {usage ? <span>{used !== null ? `${used}%` : usedTokens}</span> : null}
           </PopoverTrigger>
-          {usage && !open && !setup ? (
+          {!open && !setup ? (
             <TooltipPopup side="top" sideOffset={8}>
               <div className="flex flex-col gap-0.5">
-                <span className="text-foreground">{contextLabel}</span>
-                {maxTokens !== null ? (
+                <span className="text-foreground">{usage ? contextLabel : title}</span>
+                {usage && maxTokens !== null ? (
                   <span className="text-muted-foreground">
                     {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
                   </span>
@@ -175,32 +175,30 @@ export function ComposerContextUsage({
           ) : null}
         </Tooltip>
         <PopoverPopup side="top" align="end" width="lg" padding="compact" aria-label={title}>
-          {open ? (
-            <div className="flex flex-col gap-2">
-              {usage ? <ThreadDetailsContext usage={usage} expanded /> : null}
-              <PopoverTitle>{title}</PopoverTitle>
-              <div className="max-h-[min(45vh,22rem)] overflow-y-auto">
-                <ComposerProviderLimits
-                  environmentId={environmentId}
-                  instanceId={instanceId}
-                  model={model}
-                  onSetup={(prompt) => {
-                    setOpen(false);
-                    setSetup(prompt);
-                  }}
-                />
-              </div>
-              <div className="self-start">
-                <Button
-                  render={<Link to="/usage" onClick={openUsageLimits} />}
-                  size="xs"
-                  variant="ghost"
-                >
-                  {gt`Open usage`}
-                </Button>
-              </div>
+          <div className="flex flex-col gap-2">
+            {usage ? <ThreadDetailsContext usage={usage} expanded /> : null}
+            <PopoverTitle>{title}</PopoverTitle>
+            <div className="max-h-[min(45vh,22rem)] overflow-y-auto">
+              <ComposerProviderLimits
+                environmentId={environmentId}
+                instanceId={instanceId}
+                model={model}
+                onSetup={(prompt) => {
+                  setOpen(false);
+                  setSetup(prompt);
+                }}
+              />
             </div>
-          ) : null}
+            <div className="self-start">
+              <Button
+                render={<Link to="/usage" onClick={openUsageLimits} />}
+                size="xs"
+                variant="ghost"
+              >
+                {gt`Open usage`}
+              </Button>
+            </div>
+          </div>
         </PopoverPopup>
       </Popover>
       {setup ? (

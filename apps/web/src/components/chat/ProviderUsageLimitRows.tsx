@@ -9,19 +9,21 @@ import type { ClientSettings } from "@t3tools/contracts/settings";
 import { hubRoutes, instanceHubs } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { msg, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, GaugeIcon, PinIcon, PinOffIcon } from "lucide-react";
+import { ChevronDownIcon, GaugeIcon, PinIcon } from "lucide-react";
+import * as Schema from "effect/Schema";
 import { useState } from "react";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
-import { redactedPlaceholder } from "../settings/RedactedSensitiveText";
+import { redactEmailsInLabel } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import type { UsageAccessPrompt } from "../usage/UsageAccessDialog";
+import { UsageAccessDialog, type UsageAccessPrompt } from "../usage/UsageAccessDialog";
 import { usageAccountLabel } from "./ComposerUsageLimits";
 import { sameUsageProvider } from "./threadDetailsItems";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -119,28 +121,42 @@ export function PinnedProviderUsageLimits({
   );
   const { presentation } = useEnvironmentPresentation(pin.environmentId);
   const provider = providers?.find((entry) => entry.instanceId === pin.instanceId);
-  return (
-    <ProviderUsageLimitRow
-      pin={pin}
-      provider={provider}
-      providers={providers ?? EMPTY_SERVER_PROVIDERS}
-      sources={sources}
-      model={model}
-      pinned
-      defaultOpen
-      showUnavailable
-      connected={presentation?.connection.phase === "connected"}
-      environmentLabel={
-        pin.environmentId !== threadEnvironmentId
-          ? (presentation?.entry.target.label ?? pin.environmentId)
-          : undefined
-      }
-    />
+  const [setup, setSetup] = useState<UsageAccessPrompt | null>(null);
+  const [open, setOpen] = useLocalStorage(
+    `t3code:thread-details:pinned-usage-open:${JSON.stringify([pin.environmentId, pin.instanceId])}`,
+    false,
+    Schema.Boolean,
   );
-}
-
-function redactLabel(label: string) {
-  return label.includes("@") ? redactedPlaceholder(label) : label;
+  return (
+    <>
+      <ProviderUsageLimitRow
+        pin={pin}
+        provider={provider}
+        providers={providers ?? EMPTY_SERVER_PROVIDERS}
+        sources={sources}
+        model={model}
+        pinned
+        savedOpen={open}
+        onOpenChange={setOpen}
+        onSetup={setSetup}
+        showUnavailable
+        connected={presentation?.connection.phase === "connected"}
+        environmentLabel={
+          pin.environmentId !== threadEnvironmentId
+            ? (presentation?.entry.target.label ?? pin.environmentId)
+            : undefined
+        }
+      />
+      {setup ? (
+        <UsageAccessDialog
+          prompts={[setup]}
+          onOpenChange={(next) => {
+            if (!next) setSetup(null);
+          }}
+        />
+      ) : null}
+    </>
+  );
 }
 
 function ProviderUsageLimitRow({
@@ -150,7 +166,9 @@ function ProviderUsageLimitRow({
   sources,
   model,
   pinned,
-  defaultOpen,
+  defaultOpen = false,
+  savedOpen,
+  onOpenChange,
   showUnavailable = false,
   connected = true,
   environmentLabel,
@@ -162,7 +180,9 @@ function ProviderUsageLimitRow({
   readonly sources: UsageLimitSourceSnapshots;
   readonly model: string | null;
   readonly pinned: boolean;
-  readonly defaultOpen: boolean;
+  readonly defaultOpen?: boolean;
+  readonly savedOpen?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
   readonly showUnavailable?: boolean;
   readonly connected?: boolean;
   readonly environmentLabel?: string | undefined;
@@ -173,7 +193,8 @@ function ProviderUsageLimitRow({
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const minute = useNowMinute();
   const now = Date.parse(`${minute}:00Z`);
-  const [open, setOpen] = useState(defaultOpen);
+  const [popupOpen, setPopupOpen] = useState(defaultOpen);
+  const open = savedOpen ?? popupOpen;
   const available =
     connected && provider !== undefined && canShowProviderLimits(provider, sources, model);
   const resolved = available
@@ -196,7 +217,7 @@ function ProviderUsageLimitRow({
       ({ key, window, accountLabel }) => ({
         key,
         reading: limitReading(window, now, showUsed),
-        accountLabel: redactLabel(accountLabel),
+        accountLabel: redactEmailsInLabel(accountLabel),
       }),
     ),
   ];
@@ -218,9 +239,11 @@ function ProviderUsageLimitRow({
       entry.instanceId !== pin.instanceId &&
       usageAccountLabel({ ...entry, label: entry.instanceId }) === accountName,
   );
-  const name = redactLabel(duplicateName ? `${accountName} · ${pin.instanceId}` : accountName);
-  const label = environmentLabel ? `${name} · ${redactLabel(environmentLabel)}` : name;
-  const plan = provider?.auth.label ? redactLabel(provider.auth.label) : undefined;
+  const name = redactEmailsInLabel(
+    duplicateName ? `${accountName} · ${pin.instanceId}` : accountName,
+  );
+  const label = environmentLabel ? `${name} · ${redactEmailsInLabel(environmentLabel)}` : name;
+  const plan = provider?.auth.label ? redactEmailsInLabel(provider.auth.label) : undefined;
   const identity = (
     <>
       {provider ? (
@@ -233,37 +256,45 @@ function ProviderUsageLimitRow({
       ) : (
         <GaugeIcon aria-hidden className="size-4 shrink-0" />
       )}
-      <span className="min-w-0 flex-1 truncate text-start">
-        {label}
-        {plan ? ` · ${plan}` : null}
+      <span className="flex min-w-0 flex-1 items-center gap-1 text-start">
+        <span className="truncate">{label}</span>
+        {plan ? (
+          <span className="hidden max-w-[35%] truncate text-muted-foreground @[21rem]/provider-limits:inline">
+            {plan}
+          </span>
+        ) : null}
       </span>
     </>
   );
   const pinLabel = pinned ? gt`Unpin ${{ provider: label }}` : gt`Pin ${{ provider: label }}`;
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <div className="flex min-w-0 items-center gap-1">
+    <Collapsible open={open} onOpenChange={onOpenChange ?? setPopupOpen}>
+      <div className="@container/provider-limits flex min-w-0 items-center gap-1">
         {tightest ? (
           <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1 text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
             {identity}
-            <span className={cn("shrink-0 tabular-nums", limitValueColor(tightest.tone))}>
-              <span className="sr-only">{tightest.window.label} </span>
-              {showUsed
-                ? gt`${{ used: tightest.displayed }}% used`
-                : gt`${{ left: tightest.left }}% left`}
+            <span
+              className={cn(
+                "flex max-w-[72%] shrink-0 items-center gap-1 tabular-nums",
+                limitValueColor(tightest.tone),
+              )}
+            >
+              <span className="truncate">{tightest.window.label}</span>
+              <span className="shrink-0 whitespace-nowrap">
+                {showUsed
+                  ? gt`${{ used: tightest.displayed }}% used`
+                  : gt`${{ left: tightest.left }}% left`}
+              </span>
             </span>
             <ChevronDownIcon aria-hidden className={cn("size-3 shrink-0", !open && "-rotate-90")} />
           </CollapsibleTrigger>
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-xs">
             {identity}
-            {setup ? (
-              <UsageAccessButton environmentId={pin.environmentId} onClick={setup} />
-            ) : (
-              <span className="text-muted-foreground">{gt`Unavailable`}</span>
-            )}
+            {!setup ? <span className="text-muted-foreground">{gt`Unavailable`}</span> : null}
           </div>
         )}
+        {setup ? <UsageAccessButton environmentId={pin.environmentId} onClick={setup} /> : null}
         <Button
           size="icon-xs"
           variant="ghost"
@@ -283,7 +314,7 @@ function ProviderUsageLimitRow({
             );
           }}
         >
-          {pinned ? <PinOffIcon /> : <PinIcon />}
+          <PinIcon className={pinned ? "fill-current text-foreground" : "text-muted-foreground"} />
         </Button>
       </div>
       {tightest ? (

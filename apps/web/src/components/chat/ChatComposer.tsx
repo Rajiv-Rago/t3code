@@ -5318,7 +5318,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     {composerControls}
                   </div>
                   <ComposerContextUsage
-                    key={`${environmentId}:${activeThreadId ?? "new"}`}
+                    key={`context-usage:${environmentId}:${activeThreadId ?? "new"}`}
                     environmentId={environmentId}
                     instanceId={selectedInstanceId}
                     model={selectedModel}
