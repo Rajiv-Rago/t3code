@@ -11363,6 +11363,8 @@
   "cca1b18e73991009": ["Subagent ", ["model"], ": ", ["status"]],
   "ae51240f58f43cb1": "Działa samodzielnie",
   "6e213186f9f6f071": "Otwórz element nadrzędny",
+  "6e10ea372c3070b4": ["Odepnij: ", ["provider"]],
+  "bd81f13662e7743e": ["Przypnij: ", ["provider"]],
   "660cc8dae49b790d": "Nie udało się wysłać wiadomości z kolejki",
   "c2d2854c41d42826": [
     [
@@ -11574,6 +11576,7 @@
     ]
   ],
   "0d10fae8b000d03a": ["Przypisani: ", ["names"]],
+  "a40a1eede841fc86": "Limity bieżącego dostawcy",
   "42f634397f3960aa": "Pokaż w szczegółach wątku",
   "e3738ef0423ddfe7": "Przywróć domyślne",
   "6db1a671fe0d556c": "Obciążenie maszyny",

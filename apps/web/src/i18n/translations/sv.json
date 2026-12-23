@@ -10314,6 +10314,8 @@
   "cca1b18e73991009": [["model"], "-subagent: ", ["status"]],
   "ae51240f58f43cb1": "Körs på egen hand",
   "6e213186f9f6f071": "Öppna överordnad",
+  "6e10ea372c3070b4": ["Lossa ", ["provider"]],
+  "bd81f13662e7743e": ["Fäst ", ["provider"]],
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
   "c2d2854c41d42826": [
     [
@@ -10523,6 +10525,7 @@
     ]
   ],
   "0d10fae8b000d03a": ["Tilldelade: ", ["names"]],
+  "a40a1eede841fc86": "Gränser för aktuell leverantör",
   "42f634397f3960aa": "Visa i tråddetaljer",
   "e3738ef0423ddfe7": "Återställ till standard",
   "6db1a671fe0d556c": "Datorns belastning",

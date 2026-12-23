@@ -10196,6 +10196,8 @@
   "cca1b18e73991009": [["model"], " subagent: ", ["status"]],
   "ae51240f58f43cb1": "Runs on its own",
   "6e213186f9f6f071": "Open parent",
+  "6e10ea372c3070b4": ["Unpin ", ["provider"]],
+  "bd81f13662e7743e": ["Pin ", ["provider"]],
   "660cc8dae49b790d": "Could not send queued message",
   "c2d2854c41d42826": [
     [
@@ -10401,6 +10403,7 @@
     ]
   ],
   "0d10fae8b000d03a": ["Assignees: ", ["names"]],
+  "a40a1eede841fc86": "Current provider limits",
   "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "Reset to default",
   "6db1a671fe0d556c": "Machine load",

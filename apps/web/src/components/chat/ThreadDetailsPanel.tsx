@@ -32,10 +32,12 @@ import {
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
+import { PinnedProviderUsageLimits } from "./ProviderUsageLimitRows";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
+  resolveThreadDetailsUsageItem,
   THREAD_DETAILS_ITEMS,
   type ThreadDetailsBlockId,
 } from "./threadDetailsItems";
@@ -115,6 +117,12 @@ const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
+  const pins = useClientSettings((settings) => settings.pinnedUsageProviders);
+  const usageInstance = props.usage.providerInstanceId;
+  const usageItem = resolveThreadDetailsUsageItem(visible.usage, pins, {
+    environmentId: props.environmentId,
+    instanceId: usageInstance,
+  });
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const t3File = useT3ProjectFileState(
@@ -178,7 +186,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
       anchor={props.anchor}
       handle={props.handle}
-      contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) => visible[item.id])
+      contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) =>
+        item.id === "usage" ? usageItem.visible : visible[item.id],
+      )
         .map((item) => item.id)
         .join()}`}
       onContextMenu={(event) => {
@@ -342,12 +352,31 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             visible.tasks && props.taskList ? (
               <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
             ) : null,
-          usage: visible.usage ? (
+          usage: usageItem.visible ? (
             <ThreadDetailsUsage
               {...props.usage}
+              providerInstanceId={usageItem.current}
               environmentId={props.environmentId}
               cwd={props.gitCwd}
-            />
+            >
+              {pins.length > 0 ? (
+                <div className="col-span-3 flex min-w-0 flex-col gap-1">
+                  {pins.map((pin) => (
+                    <PinnedProviderUsageLimits
+                      key={JSON.stringify([pin.environmentId, pin.instanceId])}
+                      pin={pin}
+                      threadEnvironmentId={props.environmentId}
+                      model={
+                        pin.environmentId === props.environmentId &&
+                        pin.instanceId === usageInstance
+                          ? props.usage.model
+                          : null
+                      }
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </ThreadDetailsUsage>
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (

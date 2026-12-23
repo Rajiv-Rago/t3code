@@ -1,0 +1,307 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  isProviderAvailable,
+  type ProviderInstanceId,
+  type ServerProvider,
+  type UsageLimitSourceSnapshots,
+} from "@t3tools/contracts";
+import type { ClientSettings } from "@t3tools/contracts/settings";
+import { hubRoutes, instanceHubs } from "@t3tools/shared/usageLimits";
+import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import { msg, useGT, useMessages } from "gt-react";
+import { ChevronDownIcon, GaugeIcon, PinIcon, PinOffIcon } from "lucide-react";
+import { useState } from "react";
+
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
+import { cn } from "../../lib/utils";
+import { useEnvironmentPresentation } from "../../state/presentation";
+import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
+import { redactedPlaceholder } from "../settings/RedactedSensitiveText";
+import { Button } from "../ui/button";
+import { toastManager } from "../ui/toast";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import type { UsageAccessPrompt } from "../usage/UsageAccessDialog";
+import { usageAccountLabel } from "./ComposerUsageLimits";
+import { sameUsageProvider } from "./threadDetailsItems";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { resolveThreadDetailsLimits, resolveThreadHttpQuotas } from "./ThreadDetailsUsage.logic";
+import { LimitRow, limitReading, limitValueColor, UsageAccessButton } from "./ThreadDetailsUsage";
+
+type Pin = ClientSettings["pinnedUsageProviders"][number];
+const EMPTY_SOURCES: UsageLimitSourceSnapshots = [];
+
+export function canShowProviderLimits(
+  provider: ServerProvider,
+  sources: UsageLimitSourceSnapshots,
+  model: string | null = null,
+) {
+  if (!provider.enabled || !provider.installed || !isProviderAvailable(provider)) return false;
+  const own = provider.usageLimits;
+  if (own?.needsUsageAccess || (own && limitsNotice(own) === null)) return true;
+  const hubs = instanceHubs(provider, sources);
+  const routes = hubRoutes(hubs, provider.driver, model);
+  return (
+    hubs.some((source) =>
+      source.accounts.some(
+        (account) => routes(account) && limitsNotice(account.usageLimits) === null,
+      ),
+    ) ||
+    sources.some(
+      (source) =>
+        source.kind === "http" &&
+        source.quotaAccounts?.some(
+          (account) =>
+            account.providerInstanceId === provider.instanceId && account.windows.length > 0,
+        ),
+    )
+  );
+}
+
+export function ProviderUsageLimitList({
+  environmentId,
+  providers,
+  sources,
+  current,
+  model,
+  onSetup,
+}: {
+  readonly environmentId: Pin["environmentId"];
+  readonly providers: readonly ServerProvider[];
+  readonly sources: UsageLimitSourceSnapshots;
+  readonly current: ProviderInstanceId;
+  readonly model: string | null;
+  readonly onSetup: (prompt: UsageAccessPrompt) => void;
+}) {
+  const pins = useClientSettings((settings) => settings.pinnedUsageProviders);
+  const m = useMessages();
+  const candidates = providers.filter((provider) =>
+    canShowProviderLimits(provider, sources, provider.instanceId === current ? model : null),
+  );
+  if (candidates.length === 0) {
+    return <p className="py-1 text-xs text-muted-foreground">{m(msg("No limits reported."))}</p>;
+  }
+  const first = candidates.find((provider) => provider.instanceId === current);
+  const ordered = first
+    ? [first, ...candidates.filter((provider) => provider !== first)]
+    : candidates;
+  return ordered.map((provider) => {
+    const pin = { environmentId, instanceId: provider.instanceId };
+    return (
+      <ProviderUsageLimitRow
+        key={provider.instanceId}
+        pin={pin}
+        provider={provider}
+        providers={providers}
+        sources={sources}
+        model={provider === first ? model : null}
+        pinned={pins.some((entry) => sameUsageProvider(entry, pin))}
+        defaultOpen={provider === first}
+        onSetup={onSetup}
+      />
+    );
+  });
+}
+
+export function PinnedProviderUsageLimits({
+  pin,
+  threadEnvironmentId,
+  model,
+}: {
+  readonly pin: Pin;
+  readonly threadEnvironmentId: Pin["environmentId"];
+  readonly model: string | null;
+}) {
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(pin.environmentId));
+  const sources = useAtomValue(
+    serverEnvironment.configValueAtom(pin.environmentId),
+    (config) => config?.usageLimitSources ?? EMPTY_SOURCES,
+  );
+  const { presentation } = useEnvironmentPresentation(pin.environmentId);
+  const provider = providers?.find((entry) => entry.instanceId === pin.instanceId);
+  return (
+    <ProviderUsageLimitRow
+      pin={pin}
+      provider={provider}
+      providers={providers ?? EMPTY_SERVER_PROVIDERS}
+      sources={sources}
+      model={model}
+      pinned
+      defaultOpen
+      showUnavailable
+      connected={presentation?.connection.phase === "connected"}
+      environmentLabel={
+        pin.environmentId !== threadEnvironmentId
+          ? (presentation?.entry.target.label ?? pin.environmentId)
+          : undefined
+      }
+    />
+  );
+}
+
+function redactLabel(label: string) {
+  return label.includes("@") ? redactedPlaceholder(label) : label;
+}
+
+function ProviderUsageLimitRow({
+  pin,
+  provider,
+  providers,
+  sources,
+  model,
+  pinned,
+  defaultOpen,
+  showUnavailable = false,
+  connected = true,
+  environmentLabel,
+  onSetup,
+}: {
+  readonly pin: Pin;
+  readonly provider: ServerProvider | undefined;
+  readonly providers: readonly ServerProvider[];
+  readonly sources: UsageLimitSourceSnapshots;
+  readonly model: string | null;
+  readonly pinned: boolean;
+  readonly defaultOpen: boolean;
+  readonly showUnavailable?: boolean;
+  readonly connected?: boolean;
+  readonly environmentLabel?: string | undefined;
+  readonly onSetup?: (prompt: UsageAccessPrompt) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const minute = useNowMinute();
+  const now = Date.parse(`${minute}:00Z`);
+  const [open, setOpen] = useState(defaultOpen);
+  const available =
+    connected && provider !== undefined && canShowProviderLimits(provider, sources, model);
+  const resolved = available
+    ? resolveThreadDetailsLimits(pin.instanceId, model, providers, sources, now)
+    : null;
+  const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
+  const windows =
+    resolved?.kind === "pool"
+      ? resolved.windows
+      : limits && !limitsNotice(limits)
+        ? limits.windows
+        : [];
+  const rows = [
+    ...windows.map((window) => ({
+      key: `${window.kind}:${window.id}`,
+      reading: limitReading(window, now, showUsed),
+      accountLabel: undefined,
+    })),
+    ...(available ? resolveThreadHttpQuotas(pin.instanceId, sources) : []).map(
+      ({ key, window, accountLabel }) => ({
+        key,
+        reading: limitReading(window, now, showUsed),
+        accountLabel: redactLabel(accountLabel),
+      }),
+    ),
+  ];
+  const tightest = rows.reduce<(typeof rows)[number]["reading"] | null>(
+    (best, { reading }) => (!best || reading.left < best.left ? reading : best),
+    null,
+  );
+  const setup =
+    limits?.needsUsageAccess && provider && onSetup
+      ? () => onSetup({ ...pin, driver: provider.driver, environmentLabel: "" })
+      : null;
+  if (!tightest && !setup && !showUnavailable) return null;
+
+  const accountName = provider
+    ? usageAccountLabel({ ...provider, label: provider.instanceId })
+    : pin.instanceId;
+  const duplicateName = providers.some(
+    (entry) =>
+      entry.instanceId !== pin.instanceId &&
+      usageAccountLabel({ ...entry, label: entry.instanceId }) === accountName,
+  );
+  const name = redactLabel(duplicateName ? `${accountName} · ${pin.instanceId}` : accountName);
+  const label = environmentLabel ? `${name} · ${redactLabel(environmentLabel)}` : name;
+  const plan = provider?.auth.label ? redactLabel(provider.auth.label) : undefined;
+  const identity = (
+    <>
+      {provider ? (
+        <ProviderInstanceIcon
+          driverKind={provider.driver}
+          displayName={name}
+          accentColor={provider.accentColor}
+          size="compact"
+        />
+      ) : (
+        <GaugeIcon aria-hidden className="size-4 shrink-0" />
+      )}
+      <span className="min-w-0 flex-1 truncate text-start">
+        {label}
+        {plan ? ` · ${plan}` : null}
+      </span>
+    </>
+  );
+  const pinLabel = pinned ? gt`Unpin ${{ provider: label }}` : gt`Pin ${{ provider: label }}`;
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <div className="flex min-w-0 items-center gap-1">
+        {tightest ? (
+          <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1 text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+            {identity}
+            <span className={cn("shrink-0 tabular-nums", limitValueColor(tightest.tone))}>
+              <span className="sr-only">{tightest.window.label} </span>
+              {showUsed
+                ? gt`${{ used: tightest.displayed }}% used`
+                : gt`${{ left: tightest.left }}% left`}
+            </span>
+            <ChevronDownIcon aria-hidden className={cn("size-3 shrink-0", !open && "-rotate-90")} />
+          </CollapsibleTrigger>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-xs">
+            {identity}
+            {setup ? (
+              <UsageAccessButton environmentId={pin.environmentId} onClick={setup} />
+            ) : (
+              <span className="text-muted-foreground">{gt`Unavailable`}</span>
+            )}
+          </div>
+        )}
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label={pinLabel}
+          title={pinLabel}
+          aria-pressed={pinned}
+          onClick={() => {
+            void persistClientSettingsUpdate((settings) => ({
+              ...settings,
+              pinnedUsageProviders: pinned
+                ? settings.pinnedUsageProviders.filter((entry) => !sameUsageProvider(entry, pin))
+                : settings.pinnedUsageProviders.some((entry) => sameUsageProvider(entry, pin))
+                  ? settings.pinnedUsageProviders
+                  : [...settings.pinnedUsageProviders, pin],
+            })).catch(() =>
+              toastManager.add({ type: "error", title: m(msg("Setting not saved")) }),
+            );
+          }}
+        >
+          {pinned ? <PinOffIcon /> : <PinIcon />}
+        </Button>
+      </div>
+      {tightest ? (
+        <CollapsiblePanel>
+          <div className="flex flex-col gap-1 p-1">
+            {rows.map(({ key, reading, accountLabel }) => (
+              <LimitRow
+                key={key}
+                reading={reading}
+                accountLabel={accountLabel}
+                now={now}
+                showUsed={showUsed}
+                expanded
+              />
+            ))}
+          </div>
+        </CollapsiblePanel>
+      ) : null}
+    </Collapsible>
+  );
+}

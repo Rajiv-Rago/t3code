@@ -1,4 +1,4 @@
-import { T, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   getClientSettings,
   updateClientSettings,
@@ -20,6 +20,8 @@ export function ThreadDetailsItemsMenuItems() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const m = useMessages();
+  const gt = useGT();
+  const hasPins = useClientSettings((settings) => settings.pinnedUsageProviders.length > 0);
   return (
     <>
       <MenuGroup>
@@ -36,7 +38,7 @@ export function ThreadDetailsItemsMenuItems() {
               })
             }
           >
-            {m(item.label)}
+            {item.id === "usage" && hasPins ? gt`Current provider limits` : m(item.label)}
           </MenuCheckboxItem>
         ))}
       </MenuGroup>

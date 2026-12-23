@@ -10353,6 +10353,8 @@
   "cca1b18e73991009": ["Subagente ", ["model"], ": ", ["status"]],
   "ae51240f58f43cb1": "Se ejecuta por su cuenta",
   "6e213186f9f6f071": "Abrir el principal",
+  "6e10ea372c3070b4": ["Desfijar ", ["provider"]],
+  "bd81f13662e7743e": ["Fijar ", ["provider"]],
   "660cc8dae49b790d": "No se pudo enviar el mensaje en cola",
   "c2d2854c41d42826": [
     [
@@ -10558,6 +10560,7 @@
     ]
   ],
   "0d10fae8b000d03a": ["Asignados: ", ["names"]],
+  "a40a1eede841fc86": "Límites del proveedor actual",
   "42f634397f3960aa": "Mostrar en los detalles del hilo",
   "e3738ef0423ddfe7": "Restablecer al valor predeterminado",
   "6db1a671fe0d556c": "Carga del equipo",

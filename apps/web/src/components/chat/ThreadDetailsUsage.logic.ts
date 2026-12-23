@@ -45,11 +45,11 @@ export function resolveThreadDetailsLimits(
     (fallbackOwn && fallbackWindows !== fallbackOwn.windows
       ? { ...fallbackOwn, windows: fallbackWindows! }
       : fallbackOwn);
-  if (!own) return null;
   const hubs = instanceHubs(provider, sources);
-  if (limitsNotice(own) === null || hubs.length === 0) return { kind: "instance", limits: own };
+  const instance = own ? { kind: "instance" as const, limits: own } : null;
+  if ((own && limitsNotice(own) === null) || hubs.length === 0) return instance;
   // An instance sent to a hub reads no limits of its own; its hub pools the accounts it spends.
-  return hubPool(provider.driver, model, providers, hubs, now) ?? { kind: "instance", limits: own };
+  return hubPool(provider.driver, model, providers, hubs, now) ?? instance;
 }
 
 export function resolveThreadHttpQuotas(

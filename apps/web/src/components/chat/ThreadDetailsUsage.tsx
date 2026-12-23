@@ -82,7 +82,7 @@ function limitTone(left: number, ahead: boolean): UsageTone {
   return null;
 }
 
-function openUsageLimits() {
+export function openUsageLimits() {
   saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" });
 }
 
@@ -92,9 +92,11 @@ export function ThreadDetailsUsage({
   model,
   sources,
   cwd,
+  children,
 }: Omit<ThreadDetailsUsageInput, "contextWindow"> & {
   readonly environmentId: EnvironmentId;
   readonly cwd: string | null;
+  readonly children?: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -106,10 +108,11 @@ export function ThreadDetailsUsage({
   const limitsRef = useRef<HTMLDivElement>(null);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
-  const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
-  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
-
   const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
+  const resolved = provider?.usageLimits
+    ? resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now)
+    : null;
+  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
   const notice = limits && limitsNotice(limits, m);
   const windows =
@@ -155,7 +158,7 @@ export function ThreadDetailsUsage({
     ]);
   }
   const collapsed = collapsedGroups(saved);
-  if (!resolved && quotas.length === 0) return null;
+  if (!resolved && quotas.length === 0 && !children) return null;
 
   return (
     <ThreadDetailsSection
@@ -163,7 +166,7 @@ export function ThreadDetailsUsage({
       title={gt`Usage limits`}
       showHeading={false}
       data-thread-details-compact-rows={
-        limits?.needsUsageAccess || rows.length === 0 ? true : undefined
+        !children && (limits?.needsUsageAccess || rows.length === 0) ? true : undefined
       }
     >
       <div
@@ -292,6 +295,7 @@ export function ThreadDetailsUsage({
             </Collapsible>
           );
         })}
+        {children}
       </div>
     </ThreadDetailsSection>
   );
@@ -309,7 +313,6 @@ function UsageAccessRow({
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
-  const canAnswer = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const provider = providers.find((entry) => entry.instanceId === instanceId);
   if (provider === undefined) return null;
   return (
@@ -319,13 +322,7 @@ function UsageAccessRow({
           {gt({ context: "usage limits row label" })`Limits`}
         </span>
         <span className="col-span-2 text-end">
-          {canAnswer ? (
-            <Button size="micro" variant="outline" onClick={() => setOpen(true)}>
-              {gt({ context: "allow reading an agent's usage limits" })`Set up`}
-            </Button>
-          ) : (
-            <span className="text-muted-foreground">{gt`Unavailable`}</span>
-          )}
+          <UsageAccessButton environmentId={environmentId} onClick={() => setOpen(true)} />
         </span>
       </div>
       {open ? (
@@ -345,8 +342,32 @@ function UsageAccessRow({
   );
 }
 
+export function UsageAccessButton({
+  environmentId,
+  onClick,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly onClick: () => void;
+}) {
+  const gt = useGT();
+  const canAnswer = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  return canAnswer ? (
+    <Button size="micro" variant="outline" onClick={onClick}>
+      {gt({ context: "allow reading an agent's usage limits" })`Set up`}
+    </Button>
+  ) : (
+    <span className="text-muted-foreground">{gt`Unavailable`}</span>
+  );
+}
+
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  expanded = false,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly expanded?: boolean;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -362,6 +383,35 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   const m = useMessages();
   const locale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
+  if (expanded) {
+    return (
+      <div className="flex flex-col gap-1 border-b pb-2 text-xs">
+        <div className="flex flex-wrap justify-between gap-x-2">
+          <span>
+            {used !== null
+              ? gt`Context: ${{ used }}% used`
+              : gt`Context: ${{ usedTokens }} tokens used`}
+          </span>
+          {maxTokens !== null ? (
+            <span className="text-muted-foreground tabular-nums">
+              {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
+            </span>
+          ) : null}
+        </div>
+        {used !== null ? (
+          <div aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
+            <div
+              className={cn(
+                "h-full rounded-full",
+                used >= 90 ? "bg-error" : used >= 80 ? "bg-warning" : "bg-foreground/60",
+              )}
+              style={{ width: `${used}%` }}
+            />
+          </div>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -419,7 +469,7 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   );
 }
 
-function limitReading(
+export function limitReading(
   window: ServerProviderUsageWindow | LimitPoolWindow,
   now: number,
   showUsed: boolean,
@@ -447,7 +497,7 @@ function limitReading(
   return { window, pool, weeklyMembers, left, displayed, pace, timeLeft, next, ahead, tone };
 }
 
-function limitValueColor(tone: UsageTone) {
+export function limitValueColor(tone: UsageTone) {
   return tone === "error"
     ? "text-error-foreground"
     : tone === "warning"
@@ -455,15 +505,17 @@ function limitValueColor(tone: UsageTone) {
       : "text-foreground";
 }
 
-function LimitRow({
+export function LimitRow({
   anchor,
   reading,
   member,
   now,
   accountLabel,
   showUsed,
+  expanded = false,
 }: {
-  readonly anchor: RefObject<HTMLDivElement | null>;
+  readonly anchor?: RefObject<HTMLDivElement | null>;
+  readonly expanded?: boolean;
   readonly reading: ReturnType<typeof limitReading>;
   readonly member?: LimitPoolMember;
   readonly now: number;
@@ -529,7 +581,7 @@ function LimitRow({
             ].join(". ")}
             className={cn(
               "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
-              wide ? "basis-full" : "basis-[45%]",
+              expanded ? "w-full flex-wrap" : wide ? "basis-full" : "basis-[45%]",
             )}
           />
         }
@@ -560,8 +612,8 @@ function LimitRow({
           {window.label}
           {chip ? (
             <AccountChip email={chip} />
-          ) : name ? (
-            <span className="truncate text-muted-foreground">{name}</span>
+          ) : name || (expanded && accountLabel) ? (
+            <span className="truncate text-muted-foreground">{name ?? accountLabel}</span>
           ) : null}
         </span>
         <span
@@ -572,8 +624,11 @@ function LimitRow({
           )}
         >
           {ahead ? <TrendingUpIcon className="size-3" aria-hidden /> : null}
-          {displayed}%
+          {expanded ? ariaValue : `${displayed}%`}
         </span>
+        {expanded && timing.length > 0 ? (
+          <span className="basis-full text-2xs text-muted-foreground">{timing.join(" · ")}</span>
+        ) : null}
       </TooltipTrigger>
       <TooltipPopup anchor={anchor} side="left" sideOffset={16}>
         <div className="flex flex-col gap-0.5 text-muted-foreground">

@@ -5317,7 +5317,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   >
                     {composerControls}
                   </div>
-                  <ComposerContextUsage usage={props.contextWindow} />
+                  <ComposerContextUsage
+                    key={`${environmentId}:${activeThreadId ?? "new"}`}
+                    environmentId={environmentId}
+                    instanceId={selectedInstanceId}
+                    model={selectedModel}
+                    usage={props.contextWindow}
+                  />
                   <ComposerFooterPrimaryActions
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}

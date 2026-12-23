@@ -10455,6 +10455,8 @@
   "cca1b18e73991009": ["Subagent ", ["model"], ": ", ["status"]],
   "ae51240f58f43cb1": "Läuft eigenständig",
   "6e213186f9f6f071": "Übergeordnetes Element öffnen",
+  "6e10ea372c3070b4": ["Lösen: ", ["provider"]],
+  "bd81f13662e7743e": ["Anheften: ", ["provider"]],
   "660cc8dae49b790d": "Eingereihte Nachricht konnte nicht gesendet werden",
   "c2d2854c41d42826": [
     [
@@ -10673,6 +10675,7 @@
     ]
   ],
   "0d10fae8b000d03a": ["Zugewiesene Personen: ", ["names"]],
+  "a40a1eede841fc86": "Limits des aktuellen Anbieters",
   "42f634397f3960aa": "In Thread-Details anzeigen",
   "e3738ef0423ddfe7": "Auf Standard zurücksetzen",
   "6db1a671fe0d556c": "Rechnerauslastung",

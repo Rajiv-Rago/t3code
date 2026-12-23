@@ -10424,6 +10424,8 @@
   "cca1b18e73991009": ["Sous-agent ", ["model"], " : ", ["status"]],
   "ae51240f58f43cb1": "S’exécute de façon autonome",
   "6e213186f9f6f071": "Ouvrir le parent",
+  "6e10ea372c3070b4": ["Désépingler ", ["provider"]],
+  "bd81f13662e7743e": ["Épingler ", ["provider"]],
   "660cc8dae49b790d": "Impossible d’envoyer le message en file d’attente",
   "c2d2854c41d42826": [
     [
@@ -10635,6 +10637,7 @@
     ]
   ],
   "0d10fae8b000d03a": ["Assignés : ", ["names"]],
+  "a40a1eede841fc86": "Limites du fournisseur actuel",
   "42f634397f3960aa": "Afficher dans les détails du fil",
   "e3738ef0423ddfe7": "Rétablir la valeur par défaut",
   "6db1a671fe0d556c": "Charge de la machine",

@@ -14,7 +14,12 @@ import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
 import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
-function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
+export function usageAccountLabel(
+  account: Pick<
+    UsageLimitsReport["accounts"][number],
+    "instanceId" | "label" | "driver" | "displayName"
+  >,
+): string {
   if (!account.instanceId) return account.label;
   const driver = providerClients.get(account.driver)?.label ?? String(account.driver);
   const instance =
@@ -27,7 +32,7 @@ function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
 
 function AccountSummary({ account }: { readonly account: UsageLimitsReport["accounts"][number] }) {
   const gt = useGT();
-  const label = accountLabel(account);
+  const label = usageAccountLabel(account);
   return (
     <>
       {label.includes("@") ? (

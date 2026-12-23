@@ -1,4 +1,4 @@
-import type { ClientSettings } from "@t3tools/contracts";
+import type { ClientSettings, ProviderInstanceId } from "@t3tools/contracts";
 import { arrayMove } from "@dnd-kit/sortable";
 import { msg } from "gt-react";
 
@@ -82,6 +82,26 @@ export function setThreadDetailsItem(
   return split !== undefined && rest[split] === undefined
     ? { ...next, [split]: settings.threadDetailsItems[item.id] ?? true }
     : next;
+}
+
+type UsageProvider = ClientSettings["pinnedUsageProviders"][number];
+
+export function sameUsageProvider(a: UsageProvider, b: UsageProvider) {
+  return a.environmentId === b.environmentId && a.instanceId === b.instanceId;
+}
+
+export function resolveThreadDetailsUsageItem(
+  showCurrent: boolean,
+  pins: readonly UsageProvider[],
+  current: { environmentId: UsageProvider["environmentId"]; instanceId: ProviderInstanceId | null },
+) {
+  const alreadyPinned = pins.some(
+    (pin) => pin.environmentId === current.environmentId && pin.instanceId === current.instanceId,
+  );
+  return {
+    visible: showCurrent || pins.length > 0,
+    current: showCurrent && !alreadyPinned ? current.instanceId : null,
+  };
 }
 
 export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {

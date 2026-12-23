@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import {
   type EnvironmentId,
   type ProviderDriverKind,
@@ -257,14 +258,16 @@ export function UsageAccessQuestion({
 export function UsageAccessDialog({
   prompts,
   onOpenChange,
+  finalFocus,
 }: {
   readonly prompts: readonly UsageAccessPrompt[];
+  readonly finalFocus?: ComponentProps<typeof DialogPopup>["finalFocus"];
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const choices = useUsageAccessChoices(prompts, () => onOpenChange(false));
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-md">
+      <DialogPopup className="max-w-md" finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>
             <UsageAccessTitle />

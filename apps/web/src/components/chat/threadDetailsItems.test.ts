@@ -1,8 +1,10 @@
+import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   moveThreadDetailsBlock,
   resolveThreadDetailsOrder,
+  resolveThreadDetailsUsageItem,
   resolveThreadDetailsVisibility,
   setThreadDetailsItem,
   THREAD_DETAILS_ITEMS,
@@ -36,6 +38,34 @@ describe("thread details items", () => {
     expect(visibility.branch).toBe(true);
     expect(visibility.changes).toBe(true);
     expect(visibility.repositories).toBe(row.repositories);
+  });
+
+  it("uses exact environment and instance identity when combining pins with current limits", () => {
+    const current = {
+      environmentId: EnvironmentId.make("local"),
+      instanceId: ProviderInstanceId.make("codex"),
+    };
+    const remote = { ...current, environmentId: EnvironmentId.make("remote") };
+    expect(resolveThreadDetailsUsageItem(false, [remote], current)).toEqual({
+      visible: true,
+      current: null,
+    });
+    expect(resolveThreadDetailsUsageItem(true, [remote], current)).toEqual({
+      visible: true,
+      current: current.instanceId,
+    });
+    expect(resolveThreadDetailsUsageItem(true, [remote, current], current)).toEqual({
+      visible: true,
+      current: null,
+    });
+    expect(resolveThreadDetailsUsageItem(false, [], current)).toEqual({
+      visible: false,
+      current: null,
+    });
+    expect(resolveThreadDetailsUsageItem(true, [], current)).toEqual({
+      visible: true,
+      current: current.instanceId,
+    });
   });
 
   it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(
