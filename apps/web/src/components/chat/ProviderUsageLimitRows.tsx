@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   isProviderAvailable,
+  ProviderDriverKind,
   type ProviderInstanceId,
   type ServerProvider,
   type UsageLimitSourceSnapshots,
@@ -19,6 +20,7 @@ import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useS
 import { cn } from "../../lib/utils";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
+import { providerClients } from "../settings/providerDriverMeta";
 import { redactEmailsInLabel } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
@@ -149,9 +151,7 @@ export function PinnedProviderUsageLimits({
         showUnavailable
         connected={presentation?.connection.phase === "connected"}
         environmentLabel={
-          pin.environmentId !== threadEnvironmentId
-            ? (presentation?.entry.target.label ?? pin.environmentId)
-            : undefined
+          pin.environmentId !== threadEnvironmentId ? presentation?.entry.target.label : undefined
         }
       />
       {setup ? (
@@ -238,15 +238,24 @@ function ProviderUsageLimitRow({
       : null;
   if (!tightest && !setup && !showUnavailable) return null;
 
+  const nameOf = (entry: ServerProvider) =>
+    redactEmailsInLabel(usageAccountLabel({ ...entry, label: entry.instanceId }));
   const accountName = provider
-    ? redactEmailsInLabel(usageAccountLabel({ ...provider, label: provider.instanceId }))
-    : pin.instanceId;
-  const duplicateName = providers.some(
-    (entry) =>
-      entry.instanceId !== pin.instanceId &&
-      redactEmailsInLabel(usageAccountLabel({ ...entry, label: entry.instanceId })) === accountName,
-  );
-  const name = duplicateName ? `${accountName} · ${pin.instanceId}` : accountName;
+    ? nameOf(provider)
+    : // A provider's default instance id is its driver kind.
+      (providerClients.get(ProviderDriverKind.make(pin.instanceId))?.label ?? gt`Provider`);
+  // Instance ids can spell out a redacted email, so same-named instances are numbered instead.
+  const sameName = provider
+    ? providers
+        .filter((entry) => nameOf(entry) === accountName)
+        .map((entry) => entry.instanceId)
+        .toSorted()
+    : [];
+  const [driverName, ...instanceName] = accountName.split(" · ");
+  const name =
+    sameName.length > 1
+      ? [`${driverName} ${sameName.indexOf(pin.instanceId) + 1}`, ...instanceName].join(" · ")
+      : accountName;
   const label = environmentLabel ? `${name} · ${redactEmailsInLabel(environmentLabel)}` : name;
   const plan = provider?.auth.label ? redactEmailsInLabel(provider.auth.label) : undefined;
   const notice =
@@ -266,7 +275,7 @@ function ProviderUsageLimitRow({
   const pinLabel = pinned ? gt`Unpin ${{ provider: label }}` : gt`Pin ${{ provider: label }}`;
   return (
     <Collapsible open={open} onOpenChange={onOpenChange ?? setPopupOpen}>
-      <div className="flex min-w-0 items-start gap-1">
+      <div className={cn("flex min-w-0 gap-1", tightest ? "items-start" : "items-center")}>
         {tightest ? (
           <Tooltip>
             <TooltipTrigger

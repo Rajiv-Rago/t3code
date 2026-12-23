@@ -45,6 +45,7 @@ export function ComposerContextUsage({
   const [open, setOpen] = useState(false);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const [setup, setSetup] = useState<UsageAccessPrompt | null>(null);
   const hasProviders = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
@@ -174,7 +175,15 @@ export function ComposerContextUsage({
             </TooltipPopup>
           ) : null}
         </Tooltip>
-        <PopoverPopup side="top" align="end" width="lg" padding="compact" aria-label={title}>
+        <PopoverPopup
+          ref={popup}
+          initialFocus={popup}
+          side="top"
+          align="end"
+          width="lg"
+          padding="compact"
+          aria-label={title}
+        >
           <div className="flex flex-col gap-2">
             {usage ? <ThreadDetailsContext usage={usage} expanded /> : null}
             <PopoverTitle>{title}</PopoverTitle>
