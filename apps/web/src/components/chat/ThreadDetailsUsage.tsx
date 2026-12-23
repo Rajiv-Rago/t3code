@@ -180,15 +180,7 @@ export function ThreadDetailsUsage({
             providers={providers}
           />
         ) : notice && quotas.length === 0 ? (
-          <UsageRow
-            label={gt({ context: "usage limits row label" })`Limits`}
-            fill={null}
-            tone={null}
-            value={gt`Unavailable`}
-            description={[notice]}
-            tooltip={<span className="text-foreground">{notice}</span>}
-            opensUsage
-          />
+          <UsageUnavailableRow notice={notice} />
         ) : null}
         {groups.map(({ key, group, limits, weeklyLimits }) => {
           const { driver, accountLabel, window: first } = group[0];
@@ -652,6 +644,33 @@ export function LimitRow({
   );
 }
 
+export function UsageUnavailableRow({
+  label,
+  notice,
+}: {
+  readonly label?: string;
+  readonly notice: string;
+}) {
+  const gt = useGT();
+  return (
+    <UsageRow
+      label={label ?? gt({ context: "usage limits row label" })`Limits`}
+      fill={null}
+      tone={null}
+      value={gt`Unavailable`}
+      description={[notice]}
+      tooltip={
+        <>
+          {label ? <span>{label}</span> : null}
+          <span className="text-foreground">{notice}</span>
+        </>
+      }
+      opensUsage
+      inline={label !== undefined}
+    />
+  );
+}
+
 /** One label, hairline, and value row; the whole row opens the details tooltip. With `opensUsage` it links to the usage page. */
 export function UsageRow({
   label,
@@ -664,6 +683,7 @@ export function UsageRow({
   tooltip,
   muted = false,
   opensUsage = false,
+  inline = false,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -678,13 +698,17 @@ export function UsageRow({
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
   readonly opensUsage?: boolean;
+  readonly inline?: boolean;
 }) {
   const gt = useGT();
   // A description is only read on focus, so NVDA browse mode would skip these details.
   const rowProps = {
     "aria-label": [gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". "),
     className: cn(
-      "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
+      inline
+        ? "flex min-w-0 flex-1 justify-between gap-1"
+        : "col-span-3 grid h-6 grid-cols-subgrid px-2.5",
+      "items-center rounded-lg outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
       opensUsage
         ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
         : "cursor-default",
@@ -701,7 +725,12 @@ export function UsageRow({
           )
         }
       >
-        <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
+        <span
+          className={cn(
+            "min-w-0 truncate text-muted-foreground group-hover:text-foreground",
+            !inline && "max-w-28",
+          )}
+        >
           {label}
         </span>
         {fill !== null ? (

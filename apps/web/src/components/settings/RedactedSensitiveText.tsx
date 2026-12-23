@@ -26,7 +26,10 @@ export function redactedPlaceholder(value: string): string {
 }
 
 export function redactEmailsInLabel(label: string): string {
-  return label.replace(/[^\s@]+@[^\s@]+/g, redactedPlaceholder);
+  return label.replace(
+    /(['"])?[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+(?:\.[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+)*@[\p{L}\p{N}](?:[\p{L}\p{N}.-]*[\p{L}\p{N}])?/gu,
+    "$1•••@•••",
+  );
 }
 
 export function RedactedSensitiveText(props: {

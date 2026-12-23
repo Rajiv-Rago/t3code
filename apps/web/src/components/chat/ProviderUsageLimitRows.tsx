@@ -22,13 +22,20 @@ import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { redactEmailsInLabel } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { UsageAccessDialog, type UsageAccessPrompt } from "../usage/UsageAccessDialog";
 import { usageAccountLabel } from "./ComposerUsageLimits";
 import { sameUsageProvider } from "./threadDetailsItems";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { resolveThreadDetailsLimits, resolveThreadHttpQuotas } from "./ThreadDetailsUsage.logic";
-import { LimitRow, limitReading, limitValueColor, UsageAccessButton } from "./ThreadDetailsUsage";
+import {
+  LimitRow,
+  limitReading,
+  limitValueColor,
+  UsageAccessButton,
+  UsageUnavailableRow,
+} from "./ThreadDetailsUsage";
 
 type Pin = ClientSettings["pinnedUsageProviders"][number];
 const EMPTY_SOURCES: UsageLimitSourceSnapshots = [];
@@ -232,66 +239,75 @@ function ProviderUsageLimitRow({
   if (!tightest && !setup && !showUnavailable) return null;
 
   const accountName = provider
-    ? usageAccountLabel({ ...provider, label: provider.instanceId })
+    ? redactEmailsInLabel(usageAccountLabel({ ...provider, label: provider.instanceId }))
     : pin.instanceId;
   const duplicateName = providers.some(
     (entry) =>
       entry.instanceId !== pin.instanceId &&
-      usageAccountLabel({ ...entry, label: entry.instanceId }) === accountName,
+      redactEmailsInLabel(usageAccountLabel({ ...entry, label: entry.instanceId })) === accountName,
   );
-  const name = redactEmailsInLabel(
-    duplicateName ? `${accountName} · ${pin.instanceId}` : accountName,
-  );
+  const name = duplicateName ? `${accountName} · ${pin.instanceId}` : accountName;
   const label = environmentLabel ? `${name} · ${redactEmailsInLabel(environmentLabel)}` : name;
   const plan = provider?.auth.label ? redactEmailsInLabel(provider.auth.label) : undefined;
-  const identity = (
-    <>
-      {provider ? (
-        <ProviderInstanceIcon
-          driverKind={provider.driver}
-          displayName={name}
-          accentColor={provider.accentColor}
-          size="compact"
-        />
-      ) : (
-        <GaugeIcon aria-hidden className="size-4 shrink-0" />
-      )}
-      <span className="flex min-w-0 flex-1 items-center gap-1 text-start">
-        <span className="truncate">{label}</span>
-        {plan ? (
-          <span className="hidden max-w-[35%] truncate text-muted-foreground @[21rem]/provider-limits:inline">
-            {plan}
-          </span>
-        ) : null}
-      </span>
-    </>
+  const notice =
+    showUnavailable && connected && provider?.usageLimits
+      ? limitsNotice(provider.usageLimits, m)
+      : null;
+  const icon = provider ? (
+    <ProviderInstanceIcon
+      driverKind={provider.driver}
+      displayName={name}
+      accentColor={provider.accentColor}
+      size="compact"
+    />
+  ) : (
+    <GaugeIcon aria-hidden className="size-4 shrink-0" />
   );
   const pinLabel = pinned ? gt`Unpin ${{ provider: label }}` : gt`Pin ${{ provider: label }}`;
   return (
     <Collapsible open={open} onOpenChange={onOpenChange ?? setPopupOpen}>
-      <div className="@container/provider-limits flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-start gap-1">
         {tightest ? (
-          <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1 text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-            {identity}
-            <span
-              className={cn(
-                "flex max-w-[72%] shrink-0 items-center gap-1 tabular-nums",
-                limitValueColor(tightest.tone),
-              )}
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <CollapsibleTrigger className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-1.5 rounded-md px-2 py-1 text-start text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" />
+              }
             >
-              <span className="truncate">{tightest.window.label}</span>
-              <span className="shrink-0 whitespace-nowrap">
+              {icon}
+              <span className="truncate">{label}</span>
+              <span
+                className={cn("whitespace-nowrap tabular-nums", limitValueColor(tightest.tone))}
+              >
                 {showUsed
                   ? gt`${{ used: tightest.displayed }}% used`
                   : gt`${{ left: tightest.left }}% left`}
               </span>
-            </span>
-            <ChevronDownIcon aria-hidden className={cn("size-3 shrink-0", !open && "-rotate-90")} />
-          </CollapsibleTrigger>
+              <ChevronDownIcon aria-hidden className={cn("size-3", !open && "-rotate-90")} />
+              <span className="col-start-2 col-end-4 truncate text-2xs text-muted-foreground">
+                {tightest.window.label}
+              </span>
+            </TooltipTrigger>
+            <TooltipPopup>{label}</TooltipPopup>
+          </Tooltip>
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1 text-xs">
-            {identity}
-            {!setup ? <span className="text-muted-foreground">{gt`Unavailable`}</span> : null}
+            {icon}
+            {notice && !setup ? (
+              <UsageUnavailableRow label={label} notice={redactEmailsInLabel(notice)} />
+            ) : (
+              <>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={<span className="min-w-0 flex-1 truncate" tabIndex={0} />}
+                  >
+                    {label}
+                  </TooltipTrigger>
+                  <TooltipPopup>{label}</TooltipPopup>
+                </Tooltip>
+                {!setup ? <span className="text-muted-foreground">{gt`Unavailable`}</span> : null}
+              </>
+            )}
           </div>
         )}
         {setup ? <UsageAccessButton environmentId={pin.environmentId} onClick={setup} /> : null}
@@ -301,7 +317,16 @@ function ProviderUsageLimitRow({
           aria-label={pinLabel}
           title={pinLabel}
           aria-pressed={pinned}
-          onClick={() => {
+          data-usage-pin
+          onClick={(event) => {
+            const button = event.currentTarget;
+            const list = button.closest("[data-thread-details-pinned-usage]");
+            const buttons =
+              list && event.detail === 0
+                ? Array.from(list.querySelectorAll<HTMLButtonElement>("[data-usage-pin]"))
+                : [];
+            const index = buttons.indexOf(button);
+            if (index >= 0) (buttons[index + 1] ?? buttons[index - 1])?.focus();
             void persistClientSettingsUpdate((settings) => ({
               ...settings,
               pinnedUsageProviders: pinned
@@ -320,6 +345,9 @@ function ProviderUsageLimitRow({
       {tightest ? (
         <CollapsiblePanel>
           <div className="flex flex-col gap-1 p-1">
+            {plan ? (
+              <span className="px-1 text-2xs wrap-anywhere text-muted-foreground">{plan}</span>
+            ) : null}
             {rows.map(({ key, reading, accountLabel }) => (
               <LimitRow
                 key={key}
