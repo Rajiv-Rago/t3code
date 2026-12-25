@@ -12,11 +12,12 @@ import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { msg, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, GaugeIcon, PinIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
+import { isElementOfAnyWindow } from "../../lib/ownerWindow";
 import { cn } from "../../lib/utils";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
@@ -114,6 +115,28 @@ export function ProviderUsageLimitList({
   });
 }
 
+/** The sidebar and composer groups scroll in little space, so an opened row must bring its details. */
+function revealOpenedRow(trigger: EventTarget | null) {
+  if (!isElementOfAnyWindow(trigger)) return;
+  const row = trigger.closest('[data-slot="collapsible"]');
+  const viewport = row?.closest('[data-slot="scroll-area-viewport"]');
+  if (!row || !viewport?.closest("[data-pinned-usage-group]")) return;
+  const reveal = () => {
+    const rowBox = row.getBoundingClientRect();
+    const box = viewport.getBoundingClientRect();
+    const above = rowBox.top - box.top;
+    viewport.scrollTop +=
+      above < 0 ? above : Math.max(0, Math.min(above, rowBox.bottom - box.bottom));
+  };
+  requestAnimationFrame(() => {
+    reveal();
+    const panel = row.querySelector('[data-slot="collapsible-panel"]');
+    void Promise.allSettled(panel?.getAnimations().map(({ finished }) => finished) ?? []).then(
+      reveal,
+    );
+  });
+}
+
 export function PinnedProviderUsageLimits({
   pin,
   showEnvironment,
@@ -146,7 +169,10 @@ export function PinnedProviderUsageLimits({
         model={model}
         pinned
         savedOpen={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next, details) => {
+          setOpen(next);
+          if (next) revealOpenedRow(details.event.target);
+        }}
         onSetup={setSetup}
         showUnavailable
         connected={presentation?.connection.phase === "connected"}
@@ -187,7 +213,7 @@ function ProviderUsageLimitRow({
   readonly pinned: boolean;
   readonly defaultOpen?: boolean;
   readonly savedOpen?: boolean;
-  readonly onOpenChange?: (open: boolean) => void;
+  readonly onOpenChange?: ComponentProps<typeof Collapsible>["onOpenChange"];
   readonly showUnavailable?: boolean;
   readonly connected?: boolean;
   readonly environmentLabel?: string | undefined;
@@ -257,7 +283,8 @@ function ProviderUsageLimitRow({
     sameName.length > 1
       ? [`${driverName} ${sameName.indexOf(pin.instanceId) + 1}`, ...instanceName].join(" · ")
       : accountName;
-  const label = environmentLabel ? `${name} · ${redactEmailsInLabel(environmentLabel)}` : name;
+  const machine = environmentLabel ? redactEmailsInLabel(environmentLabel) : null;
+  const label = machine ? `${name} · ${machine}` : name;
   const plan = provider?.auth.label ? redactEmailsInLabel(provider.auth.label) : undefined;
   const notice =
     showUnavailable && connected && provider?.usageLimits
@@ -285,7 +312,7 @@ function ProviderUsageLimitRow({
               }
             >
               {icon}
-              <span className="truncate">{label}</span>
+              <span className="truncate">{name}</span>
               <span
                 className={cn("whitespace-nowrap tabular-nums", limitValueColor(tightest.tone))}
               >
@@ -295,7 +322,7 @@ function ProviderUsageLimitRow({
               </span>
               <ChevronDownIcon aria-hidden className={cn("size-3", !open && "-rotate-90")} />
               <span className="col-start-2 col-end-4 truncate text-2xs text-muted-foreground">
-                {tightest.window.label}
+                {machine ? `${machine} · ${tightest.window.label}` : tightest.window.label}
               </span>
             </TooltipTrigger>
             <TooltipPopup>{label}</TooltipPopup>

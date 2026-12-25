@@ -47,7 +47,8 @@ export function startPinnedUsageDrag(
   let label: HTMLElement | null = null;
   let position = "";
   const moveLabel = (x: number, y: number) => {
-    position = `${x + 12}px ${y + 12}px`;
+    // Percentages are the label's own size, which keeps it inside the window.
+    position = `min(${x + 12}px, calc(100vw - 100% - 8px)) min(${y + 12}px, calc(100vh - 100% - 8px))`;
     if (label) label.style.translate = position;
   };
   const follow = (next: HTMLElement | null) => {
