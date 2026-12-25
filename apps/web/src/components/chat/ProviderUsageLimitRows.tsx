@@ -236,13 +236,16 @@ function ProviderUsageLimitRow({
       : null;
   if (!tightest && !setup && !showUnavailable) return null;
 
+  // An unnamed instance shows its driver: its id can spell out an email that redaction misses.
   const nameOf = (entry: ServerProvider) =>
-    redactEmailsInLabel(usageAccountLabel({ ...entry, label: entry.instanceId }));
+    entry.displayName?.trim()
+      ? redactEmailsInLabel(usageAccountLabel({ ...entry, label: entry.instanceId }))
+      : (providerClients.get(entry.driver)?.label ?? String(entry.driver));
   const accountName = provider
     ? nameOf(provider)
     : // A provider's default instance id is its driver kind.
       (providerClients.get(ProviderDriverKind.make(pin.instanceId))?.label ?? gt`Provider`);
-  // Instance ids can spell out a redacted email, so same-named instances are numbered instead.
+  // Same-named instances are numbered, since their ids cannot be shown.
   const sameName = provider
     ? providers
         .filter((entry) => nameOf(entry) === accountName)
