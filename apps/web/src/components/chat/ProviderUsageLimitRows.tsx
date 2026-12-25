@@ -116,11 +116,11 @@ export function ProviderUsageLimitList({
 
 export function PinnedProviderUsageLimits({
   pin,
-  threadEnvironmentId,
+  showEnvironment,
   model,
 }: {
   readonly pin: Pin;
-  readonly threadEnvironmentId: Pin["environmentId"];
+  readonly showEnvironment: boolean;
   readonly model: string | null;
 }) {
   const providers = useAtomValue(serverEnvironment.providersValueAtom(pin.environmentId));
@@ -150,9 +150,7 @@ export function PinnedProviderUsageLimits({
         onSetup={setSetup}
         showUnavailable
         connected={presentation?.connection.phase === "connected"}
-        environmentLabel={
-          pin.environmentId !== threadEnvironmentId ? presentation?.entry.target.label : undefined
-        }
+        environmentLabel={showEnvironment ? presentation?.entry.target.label : undefined}
       />
       {setup ? (
         <UsageAccessDialog
@@ -329,7 +327,7 @@ function ProviderUsageLimitRow({
           data-usage-pin
           onClick={(event) => {
             const button = event.currentTarget;
-            const list = button.closest("[data-thread-details-pinned-usage]");
+            const list = button.closest("[data-pinned-usage-group]");
             const buttons =
               list && event.detail === 0
                 ? Array.from(list.querySelectorAll<HTMLButtonElement>("[data-usage-pin]"))

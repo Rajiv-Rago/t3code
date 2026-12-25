@@ -11,12 +11,15 @@ import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/contex
 import { useGT, useMessages } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";
+import { useClientSettings } from "../../hooks/useSettings";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
 import { serverEnvironment, EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
+import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { UsageAccessDialog, type UsageAccessPrompt } from "../usage/UsageAccessDialog";
+import { PinnedUsagePlacementMenuItems } from "./PinnedUsageLimits";
 import { canShowProviderLimits, ProviderUsageLimitList } from "./ProviderUsageLimitRows";
 import { openUsageLimits, ThreadDetailsContext } from "./ThreadDetailsUsage";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -47,6 +50,7 @@ export function ComposerContextUsage({
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const [setup, setSetup] = useState<UsageAccessPrompt | null>(null);
+  const hasPins = useClientSettings((settings) => settings.pinnedUsageProviders.length > 0);
   const hasProviders = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) =>
@@ -198,7 +202,7 @@ export function ComposerContextUsage({
                 }}
               />
             </div>
-            <div className="self-start">
+            <div className="flex flex-wrap justify-between gap-1">
               <Button
                 render={<Link to="/usage" onClick={openUsageLimits} />}
                 size="xs"
@@ -206,6 +210,16 @@ export function ComposerContextUsage({
               >
                 {gt`Open usage`}
               </Button>
+              {hasPins ? (
+                <Menu>
+                  <MenuTrigger render={<Button size="xs" variant="ghost" />}>
+                    {gt`Move pinned limits`}
+                  </MenuTrigger>
+                  <MenuPopup align="end" side="top">
+                    <PinnedUsagePlacementMenuItems />
+                  </MenuPopup>
+                </Menu>
+              ) : null}
             </div>
           </div>
         </PopoverPopup>

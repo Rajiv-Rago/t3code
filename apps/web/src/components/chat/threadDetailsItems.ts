@@ -90,6 +90,15 @@ export function sameUsageProvider(a: UsageProvider, b: UsageProvider) {
   return a.environmentId === b.environmentId && a.instanceId === b.instanceId;
 }
 
+const NO_PINS: readonly UsageProvider[] = [];
+
+/** Pins shown elsewhere leave the card as if there were none. */
+export function resolveCardUsagePins(
+  settings: Pick<ClientSettings, "pinnedUsagePlacement" | "pinnedUsageProviders">,
+) {
+  return settings.pinnedUsagePlacement === "card" ? settings.pinnedUsageProviders : NO_PINS;
+}
+
 export function resolveThreadDetailsUsageItem(
   showCurrent: boolean,
   pins: readonly UsageProvider[],

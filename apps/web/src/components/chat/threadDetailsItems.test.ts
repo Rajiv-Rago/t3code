@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   moveThreadDetailsBlock,
   resolveThreadDetailsOrder,
+  resolveCardUsagePins,
   resolveThreadDetailsUsageItem,
   resolveThreadDetailsVisibility,
   setThreadDetailsItem,
@@ -66,6 +67,15 @@ describe("thread details items", () => {
       visible: true,
       current: current.instanceId,
     });
+
+    // A pin shown in the sidebar must not hide the current provider from the card.
+    const elsewhere = resolveCardUsagePins({
+      pinnedUsagePlacement: "sidebar",
+      pinnedUsageProviders: [current],
+    });
+    expect(resolveThreadDetailsUsageItem(true, elsewhere, current).current).toBe(
+      current.instanceId,
+    );
   });
 
   it.each([{}, { gitActions: false }, { gitActions: true, repositories: false }])(

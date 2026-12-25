@@ -283,6 +283,7 @@ import {
 } from "./ComposerPrimaryActions";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { ComposerContextUsage } from "./ComposerContextUsage";
+import { PinnedUsageLimits } from "./PinnedUsageLimits";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
@@ -4903,6 +4904,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
+          <PinnedUsageLimits
+            placement="composer"
+            environmentId={environmentId}
+            instanceId={selectedInstanceId}
+            model={selectedModel}
+          />
           {showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">

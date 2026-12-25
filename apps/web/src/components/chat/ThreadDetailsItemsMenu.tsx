@@ -8,6 +8,7 @@ import { MenuCheckboxItem, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } 
 import {
   isDefaultThreadDetailsOrder,
   isDefaultThreadDetailsVisibility,
+  resolveCardUsagePins,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   RESET_THREAD_DETAILS_ITEMS,
@@ -21,7 +22,7 @@ export function ThreadDetailsItemsMenuItems() {
   const order = useClientSettings(resolveThreadDetailsOrder);
   const m = useMessages();
   const gt = useGT();
-  const hasPins = useClientSettings((settings) => settings.pinnedUsageProviders.length > 0);
+  const hasPins = useClientSettings((settings) => resolveCardUsagePins(settings).length > 0);
   return (
     <>
       <MenuGroup>

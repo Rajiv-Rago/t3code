@@ -32,11 +32,12 @@ import {
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
-import { PinnedProviderUsageLimits } from "./ProviderUsageLimitRows";
+import { PinnedUsageLimits } from "./PinnedUsageLimits";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
+  resolveCardUsagePins,
   resolveThreadDetailsUsageItem,
   THREAD_DETAILS_ITEMS,
   type ThreadDetailsBlockId,
@@ -117,7 +118,7 @@ const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
-  const pins = useClientSettings((settings) => settings.pinnedUsageProviders);
+  const pins = useClientSettings(resolveCardUsagePins);
   const usageInstance = props.usage.providerInstanceId;
   const usageItem = resolveThreadDetailsUsageItem(visible.usage, pins, {
     environmentId: props.environmentId,
@@ -360,23 +361,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               cwd={props.gitCwd}
             >
               {pins.length > 0 ? (
-                <div
-                  data-thread-details-pinned-usage
-                  className="col-span-3 flex min-w-0 flex-col gap-1"
-                >
-                  {pins.map((pin) => (
-                    <PinnedProviderUsageLimits
-                      key={JSON.stringify([pin.environmentId, pin.instanceId])}
-                      pin={pin}
-                      threadEnvironmentId={props.environmentId}
-                      model={
-                        pin.environmentId === props.environmentId &&
-                        pin.instanceId === usageInstance
-                          ? props.usage.model
-                          : null
-                      }
-                    />
-                  ))}
+                <div data-thread-details-pinned-usage className="col-span-3 min-w-0">
+                  <PinnedUsageLimits
+                    placement="card"
+                    environmentId={props.environmentId}
+                    instanceId={usageInstance}
+                    model={props.usage.model}
+                  />
                 </div>
               ) : null}
             </ThreadDetailsUsage>

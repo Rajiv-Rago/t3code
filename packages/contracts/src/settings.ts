@@ -371,6 +371,10 @@ export const DiffColorScheme = Schema.Literals(["red-green", "blue-orange"]);
 export const ChatWidth = Schema.Literals(["comfortable", "wide", "full"]);
 export type ChatWidth = typeof ChatWidth.Type;
 
+/** Where the group of pinned provider usage limits shows. */
+export const PinnedUsagePlacement = Schema.Literals(["card", "sidebar", "composer"]);
+export type PinnedUsagePlacement = typeof PinnedUsagePlacement.Type;
+
 /** How wide inline HTML previews grow: "chat" keeps them in the chat column. */
 export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
 export type HtmlPreviewWidth = typeof HtmlPreviewWidth.Type;
@@ -447,6 +451,9 @@ export const ClientSettingsSchema = Schema.Struct({
   pinnedUsageProviders: Schema.Array(
     Schema.Struct({ environmentId: EnvironmentId, instanceId: ProviderInstanceId }),
   ).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  pinnedUsagePlacement: PinnedUsagePlacement.pipe(
+    Schema.withDecodingDefault(Effect.succeed("card" as const)),
+  ),
   usageLimitsShowUsed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   effortDisplay: EffortDisplay.pipe(Schema.withDecodingDefault(Effect.succeed("label" as const))),
   loadBalancingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
