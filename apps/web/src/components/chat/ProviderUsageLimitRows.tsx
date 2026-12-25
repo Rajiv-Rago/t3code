@@ -115,26 +115,26 @@ export function ProviderUsageLimitList({
   });
 }
 
+const SCROLL_FADE = 24;
+const ROW_OPENING_MS = 400;
+
 /** The sidebar and composer groups scroll in little space, so an opened row must bring its details. */
-function revealOpenedRow(trigger: EventTarget | null) {
+export function revealOpenedRow(trigger: EventTarget | null) {
   if (!isElementOfAnyWindow(trigger)) return;
   const row = trigger.closest('[data-slot="collapsible"]');
   const viewport = row?.closest('[data-slot="scroll-area-viewport"]');
-  if (!row || !viewport?.closest("[data-pinned-usage-group]")) return;
-  const reveal = () => {
+  const view = row?.ownerDocument.defaultView;
+  if (!row || !view || !viewport?.closest("[data-pinned-usage-group]")) return;
+  // Follows the row while its panel animates open; there is only room to scroll as it grows.
+  const observer = new view.ResizeObserver(() => {
     const rowBox = row.getBoundingClientRect();
     const box = viewport.getBoundingClientRect();
-    const above = rowBox.top - box.top;
-    viewport.scrollTop +=
-      above < 0 ? above : Math.max(0, Math.min(above, rowBox.bottom - box.bottom));
-  };
-  requestAnimationFrame(() => {
-    reveal();
-    const panel = row.querySelector('[data-slot="collapsible-panel"]');
-    void Promise.allSettled(panel?.getAnimations().map(({ finished }) => finished) ?? []).then(
-      reveal,
-    );
+    const above = rowBox.top - box.top - SCROLL_FADE;
+    const below = rowBox.bottom - box.bottom + SCROLL_FADE;
+    viewport.scrollTop += Math.min(above, Math.max(0, below));
   });
+  observer.observe(row);
+  view.setTimeout(() => observer.disconnect(), ROW_OPENING_MS);
 }
 
 export function PinnedProviderUsageLimits({
@@ -321,8 +321,13 @@ function ProviderUsageLimitRow({
                   : gt`${{ left: tightest.left }}% left`}
               </span>
               <ChevronDownIcon aria-hidden className={cn("size-3", !open && "-rotate-90")} />
+              {machine ? (
+                <span className="col-start-2 col-end-4 truncate text-2xs text-muted-foreground">
+                  {machine}
+                </span>
+              ) : null}
               <span className="col-start-2 col-end-4 truncate text-2xs text-muted-foreground">
-                {machine ? `${machine} · ${tightest.window.label}` : tightest.window.label}
+                {tightest.window.label}
               </span>
             </TooltipTrigger>
             <TooltipPopup>{label}</TooltipPopup>
@@ -335,10 +340,11 @@ function ProviderUsageLimitRow({
             ) : (
               <>
                 <Tooltip>
-                  <TooltipTrigger
-                    render={<span className="min-w-0 flex-1 truncate" tabIndex={0} />}
-                  >
-                    {label}
+                  <TooltipTrigger render={<span className="grid min-w-0 flex-1" tabIndex={0} />}>
+                    <span className="truncate">{name}</span>
+                    {machine ? (
+                      <span className="truncate text-2xs text-muted-foreground">{machine}</span>
+                    ) : null}
                   </TooltipTrigger>
                   <TooltipPopup>{label}</TooltipPopup>
                 </Tooltip>
