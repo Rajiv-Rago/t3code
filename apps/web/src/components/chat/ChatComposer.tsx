@@ -4901,19 +4901,24 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         // Zero height, so the composer and its banners keep their place under the floating meter.
         <div className="relative">{dictationPill}</div>
       )}
-      <div className="relative">
-        <PinnedUsageDropZone placement="composer" className="inset-x-4 bottom-0 h-16" />
-      </div>
+      {showComposerTopDrawer ? null : (
+        <div className="relative">
+          <PinnedUsageDropZone placement="composer" className="inset-x-4 bottom-0 h-16" />
+        </div>
+      )}
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
-          <PinnedUsageLimits
-            placement="composer"
-            environmentId={environmentId}
-            instanceId={selectedInstanceId}
-            model={selectedModel}
-          />
+          {/* A question needs this space, so pinned limits step aside until it is answered. */}
+          {showComposerTopDrawer ? null : (
+            <PinnedUsageLimits
+              placement="composer"
+              environmentId={environmentId}
+              instanceId={selectedInstanceId}
+              model={selectedModel}
+            />
+          )}
           {showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">

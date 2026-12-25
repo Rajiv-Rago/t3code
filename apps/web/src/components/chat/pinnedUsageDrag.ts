@@ -9,6 +9,8 @@ interface PinnedUsageDrag {
   readonly over: PinnedUsagePlacement | null;
   /** The window being dragged in; a thread pop-out shares this store but not its drop zones. */
   readonly document: Document;
+  /** Takes the label that moves with the pointer. */
+  readonly follow: (label: HTMLElement | null) => void;
 }
 
 export const usePinnedUsageDrag = create<{ readonly drag: PinnedUsageDrag | null }>(() => ({
@@ -36,11 +38,21 @@ export function startPinnedUsageDrag(
   let state: "pressed" | "dragging" | "cancelled" = "pressed";
 
   const zoneAt = (x: number, y: number) => {
-    for (const element of ownerDocument.elementsFromPoint(x, y)) {
-      const zone = element.closest<HTMLElement>("[data-pinned-usage-drop]");
-      if (zone) return zone.dataset.pinnedUsageDrop as PinnedUsagePlacement;
-    }
-    return null;
+    // Only the topmost element counts: a zone behind a popover cannot be seen.
+    const zone = ownerDocument
+      .elementFromPoint(x, y)
+      ?.closest<HTMLElement>("[data-pinned-usage-drop]");
+    return zone ? (zone.dataset.pinnedUsageDrop as PinnedUsagePlacement) : null;
+  };
+  let label: HTMLElement | null = null;
+  let position = "";
+  const moveLabel = (x: number, y: number) => {
+    position = `${x + 12}px ${y + 12}px`;
+    if (label) label.style.translate = position;
+  };
+  const follow = (next: HTMLElement | null) => {
+    label = next;
+    if (label) label.style.translate = position;
   };
   const cancel = () => {
     if (state === "dragging") usePinnedUsageDrag.setState({ drag: null });
@@ -64,13 +76,21 @@ export function startPinnedUsageDrag(
     (move) => {
       if (move.pointerId !== pointerId || state === "cancelled") return;
       if (state === "pressed") {
+        if (!handle.isConnected) {
+          listeners.abort();
+          return;
+        }
         if (Math.hypot(move.clientX - startX, move.clientY - startY) < DRAG_DISTANCE) return;
         state = "dragging";
+        moveLabel(move.clientX, move.clientY);
         // Keeps the pointer's events here over embedded previews.
         handle.setPointerCapture(pointerId);
-        usePinnedUsageDrag.setState({ drag: { from, over: null, document: ownerDocument } });
+        usePinnedUsageDrag.setState({
+          drag: { from, over: null, document: ownerDocument, follow },
+        });
         return;
       }
+      moveLabel(move.clientX, move.clientY);
       const over = zoneAt(move.clientX, move.clientY);
       const { drag } = usePinnedUsageDrag.getState();
       if (drag && drag.over !== over) usePinnedUsageDrag.setState({ drag: { ...drag, over } });

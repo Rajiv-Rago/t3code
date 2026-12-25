@@ -4,9 +4,11 @@ import type { PinnedUsagePlacement } from "@t3tools/contracts/settings";
 import { msg, useGT, useMessages } from "gt-react";
 import { GripVerticalIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { environmentCatalog } from "../../connection/catalog";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import {
@@ -17,7 +19,9 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuRadioItemIndicator,
+  MenuTrigger,
 } from "../ui/menu";
+import { ScrollArea } from "../ui/scroll-area";
 import { SidebarGroup } from "../ui/sidebar";
 import { toastManager } from "../ui/toast";
 import { ComposerBanner } from "./ComposerBanner";
@@ -101,38 +105,61 @@ function focusMovedGroup(ownerDocument: Document, placement: PinnedUsagePlacemen
 function PinnedUsageMoveButton({ placement }: { readonly placement: PinnedUsagePlacement }) {
   const gt = useGT();
   const button = useRef<HTMLButtonElement>(null);
+  const ownerDocument = useOwnerWindow().document;
   const [open, setOpen] = useState(false);
   const label = gt`Move pinned limits`;
   const move = useMovePinnedUsage();
   const dragging = usePinnedUsageDrag(({ drag }) => drag?.from === placement);
   const follow = (next: PinnedUsagePlacement, moved: Promise<unknown>) => {
-    const ownerDocument = button.current?.ownerDocument;
-    if (ownerDocument) void moved.then(() => focusMovedGroup(ownerDocument, next));
+    void moved.then(() => focusMovedGroup(ownerDocument, next));
   };
   return (
     <>
-      <Button
-        ref={button}
-        size="icon-xs"
-        variant="ghost"
-        aria-label={label}
-        title={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        data-pinned-usage-move
-        className={cn("touch-none", dragging ? "cursor-grabbing" : "cursor-grab")}
-        onPointerDown={(event) =>
-          startPinnedUsageDrag(event, placement, (next) => follow(next, move(next)))
-        }
-        onClick={() => setOpen(true)}
+      <Menu
+        open={open}
+        onOpenChange={(next, details) => {
+          // A press may become a drag, so the pointer opens the menu on click instead.
+          if (next && details.event.type === "mousedown") details.cancel();
+          else setOpen(next);
+        }}
       >
-        <GripVerticalIcon className="text-muted-foreground" />
-      </Button>
-      <Menu open={open} onOpenChange={setOpen}>
-        <MenuPopup anchor={button} align="end" finalFocus={button}>
+        <MenuTrigger
+          ref={button}
+          aria-label={label}
+          title={label}
+          data-pinned-usage-move
+          onPointerDown={(event) =>
+            startPinnedUsageDrag(event, placement, (next) => follow(next, move(next)))
+          }
+          onClick={() => setOpen(true)}
+          render={
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              className={cn("touch-none", dragging ? "cursor-grabbing" : "cursor-grab")}
+            />
+          }
+        >
+          <GripVerticalIcon className="text-muted-foreground" />
+        </MenuTrigger>
+        <MenuPopup align="end">
           <PinnedUsagePlacementMenuItems onMove={follow} />
         </MenuPopup>
       </Menu>
+      {dragging
+        ? createPortal(
+            <div
+              ref={(ghost) => usePinnedUsageDrag.getState().drag?.follow(ghost)}
+              aria-hidden
+              style={{ left: 0, top: 0 }}
+              className="pointer-events-none fixed z-[140] flex items-center gap-1 rounded-md border border-border/65 bg-popover px-2 py-1 text-xs whitespace-nowrap shadow-md"
+            >
+              <GripVerticalIcon className="size-3 text-muted-foreground" />
+              {gt`Pinned limits`}
+            </div>,
+            ownerDocument.body,
+          )
+        : null}
     </>
   );
 }
@@ -147,6 +174,7 @@ export function PinnedUsageLimits({
   const gt = useGT();
   const pins = useClientSettings((settings) => settings.pinnedUsageProviders);
   const active = useClientSettings((settings) => settings.pinnedUsagePlacement === placement);
+  const dragging = usePinnedUsageDrag(({ drag }) => drag?.from === placement);
   const severalEnvironments = useAtomValue(
     environmentCatalog.catalogValueAtom,
     (catalog) => catalog.entries.size > 1,
@@ -174,9 +202,10 @@ export function PinnedUsageLimits({
     return (
       <ComposerBanner.Attachment>
         <ComposerBanner.Root role="group" aria-label={title} data-pinned-usage-group={placement}>
-          <ComposerBanner.Scroll>
-            <div className="flex items-start gap-1">
-              <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-2">
+          <ComposerBanner.Scroll className="max-h-[min(12rem,25dvh)]">
+            <div className={cn("flex items-start gap-1", dragging && "opacity-50")}>
+              {/* An open row beside closed ones would leave a hole, so opening one stacks them. */}
+              <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-x-2 has-[[aria-expanded=true]]:grid-cols-1">
                 {rows}
               </div>
               <PinnedUsageMoveButton placement={placement} />
@@ -192,7 +221,7 @@ export function PinnedUsageLimits({
       role="group"
       aria-label={title}
       data-pinned-usage-group={placement}
-      className="flex min-h-0 min-w-0 flex-col gap-1"
+      className={cn("flex min-w-0 flex-col gap-1", dragging && "opacity-50")}
     >
       <div className="flex shrink-0 items-center gap-1 ps-2">
         <span className="min-w-0 flex-1 truncate text-2xs font-medium text-muted-foreground select-none">
@@ -200,20 +229,19 @@ export function PinnedUsageLimits({
         </span>
         <PinnedUsageMoveButton placement={placement} />
       </div>
-      <div
-        className={cn(
-          "flex min-w-0 flex-col gap-1",
-          placement === "sidebar" && "min-h-0 overflow-y-auto overscroll-contain",
-        )}
-      >
-        {rows}
-      </div>
+      {placement === "sidebar" ? (
+        <ScrollArea radius="none" scrollFade className="h-auto max-h-[min(13rem,28dvh)]">
+          <div className="flex min-w-0 flex-col gap-1">{rows}</div>
+        </ScrollArea>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-1">{rows}</div>
+      )}
     </div>
   );
   // Outside the thread list's scroller, so a long list neither hides it nor counts its height.
   return placement === "sidebar" ? (
-    <div className="flex max-h-[min(16rem,35dvh)] shrink-0 flex-col border-t border-border/65">
-      <SidebarGroup className="min-h-0">{group}</SidebarGroup>
+    <div className="shrink-0 border-t border-border/65">
+      <SidebarGroup>{group}</SidebarGroup>
     </div>
   ) : (
     group

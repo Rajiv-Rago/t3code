@@ -27,7 +27,7 @@ export function PinnedUsageDropZone({
         "absolute z-30 flex items-center justify-center rounded-xl border border-dashed text-xs font-medium",
         over
           ? "border-primary bg-accent text-accent-foreground"
-          : "border-muted-foreground/50 bg-popover/90 text-muted-foreground",
+          : "border-muted-foreground/50 bg-popover text-muted-foreground",
         className,
       )}
     >
