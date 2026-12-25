@@ -1,9 +1,9 @@
 ---
 name: fork-export
-description: Build and install the personal T3 Code fork (`personal` branch) onto this Linux server and trigger a GitHub Actions build for the Windows `.exe` installer. Use when shipping fork updates.
+description: Build and install the personal T3 Code fork (`personal` branch) onto this Linux server and publish the custom frontend `.zip` that the official Windows app loads. Use when shipping fork updates.
 ---
 
-# Export personal fork (Linux install + Windows `.exe`)
+# Export personal fork (Linux install + Windows custom frontend)
 
 Ship the current `personal` branch to both this Linux host and the Windows
 laptop via GitHub Actions.
@@ -59,42 +59,33 @@ git describe --tags --abbrev=0 --match 'v*.*.*' personal
    `curl -fsS http://127.0.0.1:3773/ | head -n 5` and check for an expected
    marker in the built asset chunk.
 
-## 3. Build Windows `.exe` via GitHub Actions
+## 3. Publish the custom frontend `.zip` (Windows)
 
-Only push to `origin` (`Rajiv-Rago/t3code`) when the user asked to export/ship
-a `.exe` or explicitly approved pushing.
+The Windows laptop runs the official signed app and loads this fork's screens
+through **View → Use Custom Frontend…**. Never publish an `.exe`: Smart App
+Control blocks unsigned builds, and the repo is public while the T3 Code name
+and icons are trademarked (see `TRADEMARK.md`).
 
-1. Push `personal` to `origin`:
+Only `apps/web` changes reach Windows this way. Say so if `apps/server` or
+`apps/desktop` changed.
+
+Only push to `origin` (`Rajiv-Rago/t3code`) when the user asked to ship or
+explicitly approved pushing.
+
+1. Push `personal` to `origin` (if `/fork-sync` recently rebased it, confirm
+   before using `--force-with-lease`):
    ```bash
    git push origin personal
    ```
-   (If `personal` was recently rebased by `/fork-sync`, confirm before using
-   `--force-with-lease`.)
-2. Trigger `.github/workflows/fork-windows-exe.yml`:
-   - Push a lightweight `build-win-*` tag on `personal` (works regardless of
-     whether `main` or `personal` is the repo's default branch):
-     ```bash
-     tag="build-win-$(date -u +%Y%m%d-%H%M%S)"
-     git tag "$tag" personal
-     git push origin "$tag"
-     ```
-   - Alternatively, if `fork-windows-exe.yml` is registered on the default
-     branch, `gh workflow run fork-windows-exe.yml --ref personal -f arch=x64 -f publish_release=true` works too.
-3. Fetch the triggered run link:
+2. Push a tag that names the matching T3 Code version. It triggers
+   `.github/workflows/fork-custom-frontend.yml`:
    ```bash
-   gh run list -R Rajiv-Rago/t3code --workflow fork-windows-exe.yml --limit 3 --json databaseId,status,conclusion,headBranch,url,createdAt
+   tag="web-v<ver>-$(date -u +%Y%m%d-%H%M%S)"
+   git tag "$tag" personal
+   git push origin "$tag"
+   gh run list -R Rajiv-Rago/t3code --workflow fork-custom-frontend.yml --limit 3
    ```
-4. Give the user:
-   - The GitHub Actions run URL to track progress.
-   - Where the direct `.exe` download will appear when complete: the
-     GitHub Pre-Release for that tag (`https://github.com/Rajiv-Rago/t3code/releases/tag/<tag>`)
-     and the workflow run's Artifacts section.
-   - Reminder that unsigned Windows builds may show SmartScreen
-     (**More info → Run anyway**).
-
-## 4. Optional fast UI-only shortcut (Windows Custom Frontend)
-
-If the user only changed `apps/web` and doesn't want to wait for a `.exe`
-build, they can point Windows T3 Desktop once at a local folder via
-**View → Use Custom Frontend…** and sync `apps/web/dist` into it over Tailscale
-(`scp` / `tailscale file cp`). T3 Desktop auto-reloads when `index.html` updates.
+3. Give the user the run URL and the release page
+   (`https://github.com/Rajiv-Rago/t3code/releases/tag/<tag>`). The Windows app
+   must be on `<ver>`. To update, replace the contents of the `t3code-custom`
+   folder they already chose; the app reloads when `index.html` changes.

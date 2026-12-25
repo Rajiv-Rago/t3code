@@ -84,4 +84,4 @@ Run checks from the worktree with Node 24 and `$PWD/node_modules/.bin` on `PATH`
    git branch -d feat/<slug>
    ```
 4. Do **not** push or open a PR unless the user asks. Suggest `/fork-export`
-   when they are ready to install locally and build the Windows `.exe`.
+   when they are ready to install locally and publish the Windows custom frontend `.zip`.

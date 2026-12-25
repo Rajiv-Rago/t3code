@@ -1,0 +1,82 @@
+name: Fork custom frontend (.zip)
+
+# Builds the web app for the desktop app's View > Use Custom Frontend.
+# The tag carries the T3 Code version the build must match: web-v<version>-<timestamp>.
+on:
+  push:
+    tags:
+      - "web-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build custom frontend
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/web...
+
+      - name: Resolve version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^web-v([0-9]+\.[0-9]+\.[0-9]+)-[0-9]{8}-[0-9]{6}$ ]]; then
+            echo "Tag must look like web-v0.1.17-20261226-031500, got $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+      - name: Build web app
+        shell: bash
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+        run: cd apps/web && vp build
+
+      - name: Package zip
+        shell: bash
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pkg"
+          cp -a apps/web/dist "$RUNNER_TEMP/pkg/t3code-custom"
+          cd "$RUNNER_TEMP/pkg"
+          find t3code-custom -name '*.map' -delete
+          test -f t3code-custom/index.html
+          cp "$GITHUB_WORKSPACE/LICENSE" t3code-custom/LICENSE
+          printf '%s\n' \
+            "Unofficial personal fork build. Not affiliated with, endorsed by, or maintained by T3 Tools, Inc." \
+            "Based on the T3 Code source code, version $VERSION (commit $GITHUB_SHA)." \
+            > t3code-custom/UNOFFICIAL.txt
+          zip -qr "$GITHUB_WORKSPACE/t3code-custom-$VERSION.zip" t3code-custom
+
+      - name: Publish GitHub pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          notes="$(printf '**Unofficial personal fork. Not affiliated with, endorsed by, or maintained by T3 Tools, Inc.**\n\nWeb screens only, for the official desktop app version %s. Extract the zip, then choose the `t3code-custom` folder in **View > Use Custom Frontend…**. **View > Restore Bundled Frontend** switches back.\n\nBuilt from `%s`.' "$VERSION" "${GITHUB_SHA:0:12}")"
+          gh release create "$GITHUB_REF_NAME" "t3code-custom-$VERSION.zip" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Unofficial custom frontend for $VERSION" \
+            --notes "$notes"

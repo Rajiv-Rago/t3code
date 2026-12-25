@@ -40,11 +40,11 @@ git rebase --onto <target-tag> <current-base-tag> sync-<target-tag>
 ```
 
 While resolving conflicts:
+
 - Check whether upstream already implemented or superseded any fork commit;
   drop redundant commits (`git rebase --skip`) and report that to the user.
-- Keep `.github/workflows/fork-windows-exe.yml` aligned with any changes in
-  upstream `.github/workflows/release-desktop.yml` or
-  `scripts/build-desktop-artifact.ts`.
+- Keep `.github/workflows/fork-custom-frontend.yml` working if upstream changes
+  `.github/actions/setup-ci-deps` or the `apps/web` build.
 
 ## 3. Verify the rebased stack
 
@@ -56,6 +56,7 @@ vp i
 ```
 
 Then verify every file touched by the fork commits (`git diff --name-only <target-tag>..HEAD`):
+
 - Lint: `effect-tsgo vp lint <changed-ts-tsx-files>`
 - Typecheck touched packages: e.g. `(cd apps/web && effect-tsgo tsrs --noEmit)`
 - Targeted tests: `vp test run <relevant-test-files>`
@@ -76,5 +77,5 @@ Then verify every file touched by the fork commits (`git diff --name-only <targe
    ```
 4. Remind the user that pushing a rebased `personal` branch requires explicit
    approval for `git push --force-with-lease origin personal`.
-5. Suggest running `/fork-export` to install the updated UI locally and build
-   a matching Windows `.exe`.
+5. Suggest running `/fork-export` to install the updated UI locally and
+   publish a matching Windows custom frontend `.zip`.
