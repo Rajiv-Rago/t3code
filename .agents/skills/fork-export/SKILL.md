@@ -36,9 +36,10 @@ git describe --tags --abbrev=0 --match 'v*.*.*' personal
 1. Ensure dependencies match `pnpm-lock.yaml` (`vp i` if needed; wait if
    `.t3/setup-running` has a live PID).
 2. Build the production web bundle with `VITE_HTTP_URL` and `VITE_WS_URL`
-   explicitly unset:
+   explicitly unset, and `APP_VERSION` set to `<ver>` (the release tag's
+   `package.json` still holds the previous version, so the app would show that):
    ```bash
-   env -u VITE_HTTP_URL -u VITE_WS_URL bash -c 'cd apps/web && ../../node_modules/.bin/vp build'
+   env -u VITE_HTTP_URL -u VITE_WS_URL APP_VERSION="<ver>" bash -c 'cd apps/web && ../../node_modules/.bin/vp build'
    ```
 3. Atomically install into `~/.t3/runtime/versions/<ver>/client`:
    - If `~/.t3/runtime/versions/<ver>/client.orig` does not exist yet, back up

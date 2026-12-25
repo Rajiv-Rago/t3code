@@ -1,3 +1,9 @@
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  EnvironmentId,
+  ProviderInstanceId,
+  type ClientSettings,
+} from "@t3tools/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 function createLocalStorageStub(): Storage {
@@ -54,4 +60,33 @@ describe("clientPersistenceStorage", () => {
       expect(testWindow.localStorage.getItem("t3code:client-settings:v1")).toBe(value);
     },
   );
+
+  it("keeps usage pins when the desktop app drops settings it does not know", async () => {
+    const testWindow = getTestWindow();
+    let saved: ClientSettings | null = null;
+    testWindow.desktopBridge = {
+      getClientSettings: async () => saved,
+      setClientSettings: async (settings: ClientSettings) => {
+        const { pinnedUsageProviders: _pins, pinnedUsagePlacement: _place, ...known } = settings;
+        saved = known as ClientSettings;
+      },
+    } as unknown as NonNullable<Window["desktopBridge"]>;
+    const { persistence } = (await import("./localApi")).createLocalApi();
+    const settings: ClientSettings = {
+      ...DEFAULT_CLIENT_SETTINGS,
+      pinnedUsageProviders: [
+        {
+          environmentId: EnvironmentId.make("env-1"),
+          instanceId: ProviderInstanceId.make("codex"),
+        },
+      ],
+      pinnedUsagePlacement: "sidebar",
+    };
+
+    await persistence.setClientSettings(settings);
+    expect(await persistence.getClientSettings()).toEqual(settings);
+
+    testWindow.localStorage.setItem("t3code:usage-pins:v1", "not json");
+    expect(await persistence.getClientSettings()).toEqual(saved);
+  });
 });
