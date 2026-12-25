@@ -236,6 +236,7 @@ import {
   restrictBelowSidebarLabel,
   restrictCarriedRowsToScrollContent,
 } from "./Sidebar.drag";
+import { PinnedUsageDropZone } from "./chat/PinnedUsageDropZone";
 import { PinnedUsageLimits } from "./chat/PinnedUsageLimits";
 import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { createSidebarListMotion } from "./Sidebar.motion";
@@ -4498,6 +4499,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         </SidebarGroup>
       </SidebarContent>
       <PinnedUsageLimits placement="sidebar" />
+      <div className="relative">
+        <PinnedUsageDropZone placement="sidebar" className="inset-x-2 bottom-0 h-24" />
+      </div>
       <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );

@@ -13,6 +13,7 @@ import { cn } from "../../lib/utils";
 import { Popover, PopoverPopup, PopoverCreateHandle } from "../ui/popover";
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { useChatCanvas } from "./ChatCanvasContext";
+import { PinnedUsageDropZone } from "./PinnedUsageDropZone";
 import {
   THREAD_DETAILS_CARD_GAP,
   resolveThreadDetailsCardDensity,
@@ -133,6 +134,7 @@ export function ThreadDetailsCard({
       <ScrollArea scrollFade className="min-h-0">
         <div ref={setContentElement}>{children(density)}</div>
       </ScrollArea>
+      <PinnedUsageDropZone placement="card" className="inset-2" />
     </div>
   );
   return (

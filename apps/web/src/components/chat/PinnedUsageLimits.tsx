@@ -21,6 +21,7 @@ import {
 import { SidebarGroup } from "../ui/sidebar";
 import { toastManager } from "../ui/toast";
 import { ComposerBanner } from "./ComposerBanner";
+import { startPinnedUsageDrag, usePinnedUsageDrag } from "./pinnedUsageDrag";
 import { PinnedProviderUsageLimits } from "./ProviderUsageLimitRows";
 
 const PLACEMENTS: ReadonlyArray<{ id: PinnedUsagePlacement; label: string }> = [
@@ -97,11 +98,17 @@ function focusMovedGroup(ownerDocument: Document, placement: PinnedUsagePlacemen
   );
 }
 
-function PinnedUsageMoveButton() {
+function PinnedUsageMoveButton({ placement }: { readonly placement: PinnedUsagePlacement }) {
   const gt = useGT();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const label = gt`Move pinned limits`;
+  const move = useMovePinnedUsage();
+  const dragging = usePinnedUsageDrag(({ drag }) => drag?.from === placement);
+  const follow = (next: PinnedUsagePlacement, moved: Promise<unknown>) => {
+    const ownerDocument = button.current?.ownerDocument;
+    if (ownerDocument) void moved.then(() => focusMovedGroup(ownerDocument, next));
+  };
   return (
     <>
       <Button
@@ -113,20 +120,17 @@ function PinnedUsageMoveButton() {
         aria-haspopup="menu"
         aria-expanded={open}
         data-pinned-usage-move
+        className={cn("touch-none", dragging ? "cursor-grabbing" : "cursor-grab")}
+        onPointerDown={(event) =>
+          startPinnedUsageDrag(event, placement, (next) => follow(next, move(next)))
+        }
         onClick={() => setOpen(true)}
       >
         <GripVerticalIcon className="text-muted-foreground" />
       </Button>
       <Menu open={open} onOpenChange={setOpen}>
         <MenuPopup anchor={button} align="end" finalFocus={button}>
-          <PinnedUsagePlacementMenuItems
-            onMove={(placement, moved) => {
-              const ownerDocument = button.current?.ownerDocument;
-              if (ownerDocument) {
-                void moved.then(() => focusMovedGroup(ownerDocument, placement));
-              }
-            }}
-          />
+          <PinnedUsagePlacementMenuItems onMove={follow} />
         </MenuPopup>
       </Menu>
     </>
@@ -175,7 +179,7 @@ export function PinnedUsageLimits({
               <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-2">
                 {rows}
               </div>
-              <PinnedUsageMoveButton />
+              <PinnedUsageMoveButton placement={placement} />
             </div>
           </ComposerBanner.Scroll>
         </ComposerBanner.Root>
@@ -194,7 +198,7 @@ export function PinnedUsageLimits({
         <span className="min-w-0 flex-1 truncate text-2xs font-medium text-muted-foreground select-none">
           {title}
         </span>
-        <PinnedUsageMoveButton />
+        <PinnedUsageMoveButton placement={placement} />
       </div>
       <div
         className={cn(

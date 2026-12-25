@@ -283,6 +283,7 @@ import {
 } from "./ComposerPrimaryActions";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { ComposerContextUsage } from "./ComposerContextUsage";
+import { PinnedUsageDropZone } from "./PinnedUsageDropZone";
 import { PinnedUsageLimits } from "./PinnedUsageLimits";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -4900,6 +4901,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         // Zero height, so the composer and its banners keep their place under the floating meter.
         <div className="relative">{dictationPill}</div>
       )}
+      <div className="relative">
+        <PinnedUsageDropZone placement="composer" className="inset-x-4 bottom-0 h-16" />
+      </div>
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
